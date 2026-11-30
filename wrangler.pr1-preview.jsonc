@@ -10,7 +10,7 @@
     "binding": "ASSETS"
   },
   "workers_dev": true,
-  "preview_urls": false,
+  "preview_urls": true,
   "observability": { "enabled": true },
   "vars": {
     "APP_ORIGIN": "https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev",
