@@ -81,7 +81,8 @@ jobs:
           set -euo pipefail
           case "${{ matrix.id }}" in
             repository-hygiene)
-              git diff --check "origin/${GITHUB_BASE_REF}...HEAD"
+              BASE_REF="${GITHUB_BASE_REF:-main}"
+              git diff --check "origin/${BASE_REF}...HEAD"
               test -s package.json
               test -s package-lock.json
               ;;
