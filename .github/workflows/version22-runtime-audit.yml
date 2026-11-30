@@ -1,0 +1,36 @@
+name: One-off Cloudflare Worker version 22 runtime audit
+
+on:
+  push:
+    branches:
+      - audit/version22-runtime
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    name: Smoke test exact version 22 URL
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify root and health endpoints
+        shell: bash
+        env:
+          VERSION_URL: https://7bb7ecfc-opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev
+        run: |
+          set -euo pipefail
+          for path in / /api/health; do
+            status="$(curl --connect-timeout 15 --max-time 30 --silent --show-error \
+              --output /tmp/version22.body --dump-header /tmp/version22.headers \
+              --write-out '%{http_code}' "$VERSION_URL$path")"
+            echo "GET $path -> HTTP $status"
+            test "$status" = "200"
+            grep -i '^content-type:' /tmp/version22.headers || true
+            head -c 1200 /tmp/version22.body
+            echo
+            if [ "$path" = "/api/health" ]; then
+              cp /tmp/version22.body /tmp/version22-health.json
+            fi
+          done
+          node -e "const h=require('/tmp/version22-health.json'); if(h.status!=='operational'||h.checks?.database!=='ok'||h.checks?.authConfigured!==true||h.checks?.apiKeyPepperConfigured!==true) { console.error('Version 22 health verification failed'); process.exit(1); } console.log('Version 22 runtime readiness verified');"
