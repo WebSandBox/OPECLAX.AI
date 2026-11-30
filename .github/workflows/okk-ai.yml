@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Guard approved Preview D1 targets
+        run: npm run cf:check-preview-d1
+
       - name: Validate Prisma & D1 Schema
         run: npm run db:validate
 

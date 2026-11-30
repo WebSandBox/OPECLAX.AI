@@ -14,22 +14,22 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "okk-preview",
-      "database_id": "17793b30-12c9-4cea-b61c-1840536205be",
+      "database_name": "okk-preview-isolated",
+      "database_id": "f9a63ad9-c3db-472f-8662-0a86250b86b0",
       "migrations_dir": "migrations"
     }
   ],
   "previews": {
     "observability": { "enabled": true },
     "vars": {
-      "APP_ORIGIN": "https://feat-okk-preview-isolated-20261129-okk.huynhthuongg2505-f9b.workers.dev",
+      "APP_ORIGIN": "https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev",
       "CLOUDFLARE_ACCOUNT_ID": "f9b95733a2be8ca3c74ae17151cd4e30"
     },
     "d1_databases": [
       {
         "binding": "DB",
-        "database_name": "okk-preview-isolated",
-        "database_id": "f9a63ad9-c3db-472f-8662-0a86250b86b0",
+        "database_name": "opeclax-pr1-c67178a-preview",
+        "database_id": "d5e01c47-658f-4ed3-89c7-7c2189af8819",
         "migrations_dir": "migrations"
       }
     ]

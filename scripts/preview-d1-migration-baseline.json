@@ -1,0 +1,21 @@
+{
+  "database_id": "d5e01c47-658f-4ed3-89c7-7c2189af8819",
+  "database_name": "opeclax-pr1-c67178a-preview",
+  "initial_migration": "0001_initial.sql",
+  "status": "blocked",
+  "verified_at": null,
+  "evidence": null,
+  "inspection": {
+    "application_tables_present": 7,
+    "migration_ledger_table_present": false,
+    "foreign_key_violations": 0,
+    "user_rows": 0,
+    "api_key_rows": 0,
+    "api_usage_rows": 0,
+    "audit_event_rows": 0,
+    "doc_category_rows": 1,
+    "doc_page_rows": 0,
+    "rate_limit_bucket_rows": 0
+  },
+  "reason": "The existing application schema is present, but sqlite_master has no d1_migrations table. Applying 0001_initial.sql would attempt to create tables that already exist. A reviewed baseline reconciliation is required before migrations can run."
+}

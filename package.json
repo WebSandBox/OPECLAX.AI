@@ -18,7 +18,9 @@
     "db:validate": "prisma validate",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "npm run cf:build && wrangler dev",
-    "db:migrate:preview": "wrangler d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.jsonc",
+    "cf:check-preview-d1": "node scripts/check-preview-d1-config.mjs",
+    "cf:deploy:preview": "npm run cf:check-preview-d1 && npm run cf:build && npx wrangler deploy --config wrangler.pr1-preview.jsonc",
+    "db:migrate:preview": "npm run cf:check-preview-d1 && node scripts/check-preview-d1-migration-baseline.mjs && npx wrangler d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.jsonc",
     "wiki:check": "node scripts/check-wiki-links.mjs"
   },
   "dependencies": {
