@@ -1,0 +1,69 @@
+name: Tailwind dependency repair validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/tailwind-repair.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tailwind-repair-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Regenerate lockfile and verify application
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: "file:./ci.sqlite"
+      AUTH_SECRET: "ci-dummy-auth-secret-minimum-32-bytes-long"
+      API_KEY_PEPPER: "ci-dummy-api-key-pepper-minimum-32-bytes"
+      APP_ORIGIN: "http://localhost:3000"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: npm
+
+      - name: Regenerate package lock with npm
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Install exact lockfile dependencies
+        run: npm ci
+
+      - name: Prisma validation
+        run: npm run db:validate
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: TypeScript
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Next.js production build
+        run: npm run build
+
+      - name: Cloudflare OpenNext build
+        run: npm run cf:build
+
+      - name: Upload npm-generated lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regenerated-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
