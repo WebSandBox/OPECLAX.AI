@@ -1,0 +1,108 @@
+name: OPECLAX 10-way parallel verification
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opeclax-parallel-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parallel-audit:
+    name: "${{ matrix.label }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+          - id: repository-hygiene
+            label: "1/10 Repository hygiene"
+          - id: dependency-integrity
+            label: "2/10 Dependency integrity"
+          - id: prisma-schema
+            label: "3/10 Prisma schema"
+          - id: eslint
+            label: "4/10 ESLint"
+          - id: typescript
+            label: "5/10 TypeScript"
+          - id: unit-tests
+            label: "6/10 Unit and utility tests"
+          - id: next-build
+            label: "7/10 Next.js production build"
+          - id: cloudflare-build
+            label: "8/10 Cloudflare OpenNext build"
+          - id: docs-links
+            label: "9/10 Documentation links"
+          - id: workflow-policy
+            label: "10/10 GitHub Actions workflow syntax"
+    env:
+      DATABASE_URL: "file:./ci.sqlite"
+      AUTH_SECRET: "ci-dummy-auth-secret-minimum-32-bytes-long"
+      API_KEY_PEPPER: "ci-dummy-api-key-pepper-minimum-32-bytes"
+      APP_ORIGIN: "http://localhost:3000"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout PR source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run selected verification group
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${{ matrix.id }}" in
+            repository-hygiene)
+              git diff --check "origin/${GITHUB_BASE_REF}...HEAD"
+              test -s package.json
+              test -s package-lock.json
+              ;;
+            dependency-integrity)
+              npm ls --depth=0
+              node -e "const p=require('./package.json'); const l=require('./package-lock.json'); if (p.name !== l.name || p.version !== l.version) process.exit(1); console.log('package.json and package-lock.json metadata match')"
+              ;;
+            prisma-schema)
+              npm run db:validate
+              ;;
+            eslint)
+              npm run lint
+              ;;
+            typescript)
+              npm run typecheck
+              ;;
+            unit-tests)
+              npm test
+              ;;
+            next-build)
+              npm run build
+              ;;
+            cloudflare-build)
+              npm run cf:build
+              ;;
+            docs-links)
+              npm run wiki:check
+              ;;
+            workflow-policy)
+              ruby -e 'require "yaml"; Dir.glob(".github/workflows/*.{yml,yaml}").each { |f| YAML.load_file(f, aliases: true); puts "Valid YAML: #{f}" }'
+              ;;
+            *)
+              echo "Unknown verification group: ${{ matrix.id }}" >&2
+              exit 2
+              ;;
+          esac
