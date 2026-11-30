@@ -1,0 +1,79 @@
+name: OPECLAX PR #1 controlled Preview deploy
+
+on:
+  push:
+    branches:
+      - fix/jekyll-liquid-actions-policies
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opeclax-pr1-controlled-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy-and-verify:
+    name: Build, deploy isolated Preview, verify runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: preview
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: f9b95733a2be8ca3c74ae17151cd4e30
+      DATABASE_URL: "file:./ci.sqlite"
+      AUTH_SECRET: "ci-build-only-auth-secret-not-used-at-runtime-0000000000000000"
+      API_KEY_PEPPER: "ci-build-only-api-key-pepper-not-used-at-runtime-0000000000000000"
+      APP_ORIGIN: "https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
+      NEXT_TELEMETRY_DISABLED: "1"
+      PREVIEW_BASE_URL: "https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
+
+    steps:
+      - name: Checkout reviewed PR branch
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate Prisma schema
+        run: npm run db:validate
+
+      - name: Lint, typecheck and tests
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+
+      - name: Require existing Cloudflare deploy credential
+        shell: bash
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN. Preview deployment was not attempted."
+            exit 1
+          fi
+
+      - name: Guard, build and deploy isolated Preview
+        run: npm run cf:deploy:preview
+
+      - name: Verify Preview HTTP and runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in / /api/health; do
+            status="$(curl --silent --show-error --output /tmp/response.body --dump-header /tmp/response.headers --write-out '%{http_code}' "$PREVIEW_BASE_URL$path")"
+            echo "GET $path -> HTTP $status"
+            test "$status" = "200"
+            grep -i '^content-type:' /tmp/response.headers || true
+            head -c 1500 /tmp/response.body
+            echo
+            if [ "$path" = "/api/health" ]; then
+              cp /tmp/response.body /tmp/health.json
+            fi
+          done
+          node -e "const fs=require('fs'); const h=JSON.parse(fs.readFileSync('/tmp/health.json','utf8')); if(h.status!=='operational'||h.checks?.database!=='ok'||h.checks?.authConfigured!==true||h.checks?.apiKeyPepperConfigured!==true) { console.error('Preview health readiness failed'); process.exit(1); } console.log('Preview runtime readiness verified');"
