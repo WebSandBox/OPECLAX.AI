@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 const colors = [
@@ -18,13 +19,13 @@ export default function BrandPage() {
   return <main className="shell brand-page">
     <section className="brand-hero">
       <div><div className="eyebrow"><span className="status-pulse" /> OPECLAX.AI / BRAND SYSTEM 01</div><h1>Open infrastructure<br /><em>with a clear signal.</em></h1><p>Brand guidelines for OPECLAX.AI — an open developer portal and API platform. The system is precise enough for code and warm enough for collaboration.</p></div>
-      <div className="brand-hero-mark"><img src="/brand/okk-mark.svg" alt="OPECLAX.AI mark" /><span>MARK / 01</span></div>
+      <div className="brand-hero-mark"><Image src="/brand/okk-mark.svg" alt="OPECLAX.AI mark" width={160} height={160} unoptimized /><span>MARK / 01</span></div>
     </section>
 
     <section className="brand-section brand-logo-section" id="logo">
       <div className="brand-section-head"><div><div className="eyebrow">01 / LOGO SYSTEM</div><h2>One mark.<br /><em>Many surfaces.</em></h2></div><p>The open container represents a repository. The mint spark is intelligence operating inside it. The mark should stay simple enough for a favicon and distinct enough for a developer portal.</p></div>
-      <div className="brand-lockup-stage"><img src="/brand/okk-lockup-light.svg" alt="OPECLAX.AI horizontal lockup" /><span>PRIMARY HORIZONTAL LOCKUP / DARK SURFACE</span></div>
-      <div className="brand-logo-grid"><article><img src="/brand/okk-mark.svg" alt="OPECLAX.AI mark"/><strong>Mark</strong><small>Use for app icon, favicon, avatar and compact navigation.</small></article><article><img src="/brand/okk-lockup.svg" alt="OPECLAX.AI lockup"/><strong>Lockup</strong><small>Use when the identity needs a name and descriptor together.</small></article><article><img src="/brand/okk-monochrome.svg" alt="OPECLAX.AI monochrome lockup"/><strong>Monochrome</strong><small>Use for print, legal documents and one-color partner contexts.</small></article></div>
+      <div className="brand-lockup-stage"><Image src="/brand/okk-lockup-light.svg" alt="OPECLAX.AI horizontal lockup" width={520} height={160} unoptimized /><span>PRIMARY HORIZONTAL LOCKUP / DARK SURFACE</span></div>
+      <div className="brand-logo-grid"><article><Image src="/brand/okk-mark.svg" alt="OPECLAX.AI mark" width={160} height={160} unoptimized /><strong>Mark</strong><small>Use for app icon, favicon, avatar and compact navigation.</small></article><article><Image src="/brand/okk-lockup.svg" alt="OPECLAX.AI lockup" width={520} height={160} unoptimized /><strong>Lockup</strong><small>Use when the identity needs a name and descriptor together.</small></article><article><Image src="/brand/okk-monochrome.svg" alt="OPECLAX.AI monochrome lockup" width={520} height={160} unoptimized /><strong>Monochrome</strong><small>Use for print, legal documents and one-color partner contexts.</small></article></div>
       <div className="brand-rules"><div><span>SAFE AREA</span><strong>Keep one spark-width of clear space around the mark.</strong></div><div><span>MINIMUM</span><strong>Mark: 20 px. Lockup: 132 px wide on screen.</strong></div><div><span>NEVER</span><strong>Do not rotate, stretch, outline or add effects to the mark.</strong></div></div>
     </section>
 
