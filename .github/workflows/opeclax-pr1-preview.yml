@@ -1,0 +1,100 @@
+name: OPECLAX PR #1 isolated Cloudflare Preview
+
+on:
+  push:
+    branches:
+      - preview/opeclax-pr1-c67178a
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opeclax-pr1-c67178a-cloudflare-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: f9b95733a2be8ca3c74ae17151cd4e30
+      DATABASE_URL: "file:./ci.sqlite"
+      AUTH_SECRET: "ci-build-only-auth-secret-not-used-at-runtime-0000000000000000"
+      API_KEY_PEPPER: "ci-build-only-api-key-pepper-not-used-at-runtime-0000000000000000"
+      APP_ORIGIN: "https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: Checkout exact reviewed source commit
+        uses: actions/checkout@v4
+        with:
+          ref: c67178ac3f8b9e4f953bb1f952a3dfa8f57d0a1b
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate Prisma schema
+        run: npm run db:validate
+
+      - name: Lint, typecheck and test
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+
+      - name: Build Next.js and Cloudflare Worker
+        run: |
+          npm run build
+          npm run cf:build
+
+      - name: Require Cloudflare deploy credential
+        shell: bash
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::Missing repository Actions secret CLOUDFLARE_API_TOKEN. No deployment was attempted."
+            exit 1
+          fi
+
+      - name: Deploy isolated Preview Worker
+        run: npx wrangler deploy --config wrangler.pr1-preview.jsonc
+
+      - name: Create isolated runtime secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          AUTH_SECRET_VALUE="$(openssl rand -hex 48)"
+          API_KEY_PEPPER_VALUE="$(openssl rand -hex 48)"
+          printf '%s' "$AUTH_SECRET_VALUE" | npx wrangler secret put AUTH_SECRET --config wrangler.pr1-preview.jsonc
+          printf '%s' "$API_KEY_PEPPER_VALUE" | npx wrangler secret put API_KEY_PEPPER --config wrangler.pr1-preview.jsonc
+          unset AUTH_SECRET_VALUE API_KEY_PEPPER_VALUE
+
+      - name: Redeploy with runtime secrets
+        run: npx wrangler deploy --config wrangler.pr1-preview.jsonc
+
+      - name: Verify Preview HTTP endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
+
+          HOME_STATUS="$(curl --silent --show-error --output /tmp/opeclax-home.body --dump-header /tmp/opeclax-home.headers --write-out '%{http_code}' "$BASE_URL/")"
+          echo "GET / -> HTTP $HOME_STATUS"
+          grep -i '^content-type:' /tmp/opeclax-home.headers || true
+          head -c 1200 /tmp/opeclax-home.body
+          echo
+          test "$HOME_STATUS" = "200"
+
+          HEALTH_STATUS="$(curl --silent --show-error --output /tmp/opeclax-health.json --dump-header /tmp/opeclax-health.headers --write-out '%{http_code}' "$BASE_URL/api/health")"
+          echo "GET /api/health -> HTTP $HEALTH_STATUS"
+          grep -i '^content-type:' /tmp/opeclax-health.headers || true
+          cat /tmp/opeclax-health.json
+          test "$HEALTH_STATUS" = "200"
+
+          node -e "const fs=require('fs'); const h=JSON.parse(fs.readFileSync('/tmp/opeclax-health.json','utf8')); if(h.status!=='operational'||h.checks?.database!=='ok'||h.checks?.authConfigured!==true||h.checks?.apiKeyPepperConfigured!==true) { console.error('Health response did not meet readiness criteria'); process.exit(1); } console.log('Preview health readiness verified');"
