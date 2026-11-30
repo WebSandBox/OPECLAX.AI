@@ -87,20 +87,44 @@ jobs:
       - name: Redeploy with runtime secrets
         run: npx wrangler deploy --config wrangler.pr1-preview.jsonc
 
-      - name: Verify Preview HTTP endpoints
+      - name: Verify isolated Preview HTTP endpoints
         shell: bash
         run: |
           set -euo pipefail
-          BASE_URL="https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
+          VERSIONS_JSON="$(mktemp)"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/opeclax-pr1-c67178a-preview/versions?per_page=1" \
+            -o "$VERSIONS_JSON"
+          VERSION_ID="$(node -e "const x=require(process.argv[1]); if(!x.success||!x.result?.items?.[0]?.id) process.exit(1); process.stdout.write(x.result.items[0].id)" "$VERSIONS_JSON")"
+          VERSION_PREFIX="${VERSION_ID:0:8}"
+          BASE_URL="https://${VERSION_PREFIX}-opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
+          echo "Testing immutable Preview version: $BASE_URL"
+          echo "Preview URL: $BASE_URL" >> "$GITHUB_STEP_SUMMARY"
 
-          HOME_STATUS="$(curl --silent --show-error --output /tmp/opeclax-home.body --dump-header /tmp/opeclax-home.headers --write-out '%{http_code}' "$BASE_URL/")"
+          request_with_retry() {
+            local path="$1" body="$2" headers="$3" status="000"
+            for attempt in $(seq 1 12); do
+              status="$(curl --silent --show-error --output "$body" --dump-header "$headers" --write-out '%{http_code}' "$BASE_URL$path" || true)"
+              echo "GET $path attempt $attempt -> HTTP $status"
+              if [ "$status" = "200" ]; then
+                printf '%s' "$status"
+                return 0
+              fi
+              sleep 10
+            done
+            echo "Final response for $path:"
+            cat "$body" || true
+            return 1
+          }
+
+          HOME_STATUS="$(request_with_retry / /tmp/opeclax-home.body /tmp/opeclax-home.headers)"
           echo "GET / -> HTTP $HOME_STATUS"
           grep -i '^content-type:' /tmp/opeclax-home.headers || true
           head -c 1200 /tmp/opeclax-home.body
           echo
-          test "$HOME_STATUS" = "200"
 
-          HEALTH_STATUS="$(curl --silent --show-error --output /tmp/opeclax-health.json --dump-header /tmp/opeclax-health.headers --write-out '%{http_code}' "$BASE_URL/api/health")"
+          HEALTH_STATUS="$(request_with_retry /api/health /tmp/opeclax-health.json /tmp/opeclax-health.headers)"
           echo "GET /api/health -> HTTP $HEALTH_STATUS"
           grep -i '^content-type:' /tmp/opeclax-health.headers || true
           cat /tmp/opeclax-health.json
