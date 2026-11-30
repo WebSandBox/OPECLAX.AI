@@ -25,6 +25,7 @@ export default function HomeNavigation() {
 
   useEffect(() => {
     if (!open) return;
+    const trigger = triggerRef.current;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const getFocusable = () => {
@@ -47,7 +48,7 @@ export default function HomeNavigation() {
     return () => {
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", handleKeyDown);
-      triggerRef.current?.focus();
+      trigger?.focus();
     };
   }, [open]);
 
