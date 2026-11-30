@@ -96,7 +96,7 @@ jobs:
             -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/opeclax-pr1-c67178a-preview/versions?per_page=1" \
             -o "$VERSIONS_JSON"
-          VERSION_ID="$(node -e "const x=require(process.argv[1]); if(!x.success||!x.result?.items?.[0]?.id) process.exit(1); process.stdout.write(x.result.items[0].id)" "$VERSIONS_JSON")"
+          VERSION_ID="$(node -e "const fs=require('fs'); const x=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); if(!x.success||!x.result?.items?.[0]?.id) process.exit(1); process.stdout.write(x.result.items[0].id)" "$VERSIONS_JSON")"
           VERSION_PREFIX="${VERSION_ID:0:8}"
           BASE_URL="https://${VERSION_PREFIX}-opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
           echo "Testing immutable Preview version: $BASE_URL"
