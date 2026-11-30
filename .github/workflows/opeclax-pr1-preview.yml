@@ -31,6 +31,15 @@ jobs:
         with:
           ref: c67178ac3f8b9e4f953bb1f952a3dfa8f57d0a1b
 
+      - name: Checkout isolated Preview deployment config
+        uses: actions/checkout@v4
+        with:
+          ref: preview/opeclax-pr1-c67178a
+          path: .preview-config
+
+      - name: Install isolated Preview Wrangler config
+        run: cp .preview-config/wrangler.pr1-preview.jsonc ./wrangler.pr1-preview.jsonc
+
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
