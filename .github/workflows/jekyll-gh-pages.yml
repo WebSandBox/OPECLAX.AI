@@ -1,6 +1,8 @@
 name: Legacy Jekyll Pages workflow (disabled)
 on:
   workflow_dispatch:
+
+permissions: {}
 jobs:
   notice:
     runs-on: ubuntu-latest
