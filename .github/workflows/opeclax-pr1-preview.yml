@@ -91,24 +91,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSIONS_JSON="$(mktemp)"
-          curl --fail --silent --show-error \
-            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/opeclax-pr1-c67178a-preview/versions?per_page=1" \
-            -o "$VERSIONS_JSON"
-          VERSION_ID="$(node -e "const fs=require('fs'); const x=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); if(!x.success||!x.result?.items?.[0]?.id) process.exit(1); process.stdout.write(x.result.items[0].id)" "$VERSIONS_JSON")"
-          VERSION_PREFIX="${VERSION_ID:0:8}"
-          BASE_URL="https://${VERSION_PREFIX}-opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
-          echo "Testing immutable Preview version: $BASE_URL"
-          echo "Preview URL: $BASE_URL" >> "$GITHUB_STEP_SUMMARY"
+          BASE_URL="https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
 
-          request_with_retry() {
-            local path="$1" body="$2" headers="$3" status="000"
+          wait_for_200() {
+            local path="$1" body="$2" headers="$3" status_file="$4" status="000"
             for attempt in $(seq 1 12); do
               status="$(curl --silent --show-error --output "$body" --dump-header "$headers" --write-out '%{http_code}' "$BASE_URL$path" || true)"
               echo "GET $path attempt $attempt -> HTTP $status"
               if [ "$status" = "200" ]; then
-                printf '%s' "$status"
+                printf '%s' "$status" > "$status_file"
                 return 0
               fi
               sleep 10
@@ -118,16 +109,17 @@ jobs:
             return 1
           }
 
-          HOME_STATUS="$(request_with_retry / /tmp/opeclax-home.body /tmp/opeclax-home.headers)"
+          wait_for_200 / /tmp/opeclax-home.body /tmp/opeclax-home.headers /tmp/opeclax-home.status
+          HOME_STATUS="$(cat /tmp/opeclax-home.status)"
           echo "GET / -> HTTP $HOME_STATUS"
           grep -i '^content-type:' /tmp/opeclax-home.headers || true
           head -c 1200 /tmp/opeclax-home.body
           echo
 
-          HEALTH_STATUS="$(request_with_retry /api/health /tmp/opeclax-health.json /tmp/opeclax-health.headers)"
+          wait_for_200 /api/health /tmp/opeclax-health.json /tmp/opeclax-health.headers /tmp/opeclax-health.status
+          HEALTH_STATUS="$(cat /tmp/opeclax-health.status)"
           echo "GET /api/health -> HTTP $HEALTH_STATUS"
           grep -i '^content-type:' /tmp/opeclax-health.headers || true
           cat /tmp/opeclax-health.json
-          test "$HEALTH_STATUS" = "200"
 
           node -e "const fs=require('fs'); const h=JSON.parse(fs.readFileSync('/tmp/opeclax-health.json','utf8')); if(h.status!=='operational'||h.checks?.database!=='ok'||h.checks?.authConfigured!==true||h.checks?.apiKeyPepperConfigured!==true) { console.error('Health response did not meet readiness criteria'); process.exit(1); } console.log('Preview health readiness verified');"
