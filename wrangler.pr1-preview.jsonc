@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "opeclax-pr1-c67178a-preview",
+  "account_id": "f9b95733a2be8ca3c74ae17151cd4e30",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-28",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "vars": {
+    "APP_ORIGIN": "https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev",
+    "CLOUDFLARE_ACCOUNT_ID": "f9b95733a2be8ca3c74ae17151cd4e30"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "opeclax-pr1-c67178a-preview",
+      "database_id": "d5e01c47-658f-4ed3-89c7-7c2189af8819",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
