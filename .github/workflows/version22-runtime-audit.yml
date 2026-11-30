@@ -14,23 +14,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verify root and health endpoints
+      - name: Inspect redirects and verify root and health
         shell: bash
         env:
           VERSION_URL: https://7bb7ecfc-opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev
         run: |
           set -euo pipefail
           for path in / /api/health; do
-            status="$(curl --connect-timeout 15 --max-time 30 --silent --show-error \
+            curl --connect-timeout 15 --max-time 30 --silent --show-error \
               --output /tmp/version22.body --dump-header /tmp/version22.headers \
+              --write-out 'Initial status: %{http_code}\nInitial URL: %{url_effective}\n' \
+              "$VERSION_URL$path"
+            grep -i -E '^(HTTP/|location:|content-type:)' /tmp/version22.headers || true
+            status="$(curl --connect-timeout 15 --max-time 30 --location --silent --show-error \
+              --output /tmp/version22.final.body --dump-header /tmp/version22.final.headers \
               --write-out '%{http_code}' "$VERSION_URL$path")"
-            echo "GET $path -> HTTP $status"
+            effective="$(curl --connect-timeout 15 --max-time 30 --location --silent --show-error \
+              --output /dev/null --write-out '%{url_effective}' "$VERSION_URL$path")"
+            echo "Final GET $path -> HTTP $status ($effective)"
             test "$status" = "200"
-            grep -i '^content-type:' /tmp/version22.headers || true
-            head -c 1200 /tmp/version22.body
-            echo
+            case "$effective" in
+              "$VERSION_URL"*) ;;
+              *) echo "Redirect left the version-specific host; refusing false-positive verification."; exit 1 ;;
+            esac
             if [ "$path" = "/api/health" ]; then
-              cp /tmp/version22.body /tmp/version22-health.json
+              cp /tmp/version22.final.body /tmp/version22-health.json
             fi
           done
           node -e "const h=require('/tmp/version22-health.json'); if(h.status!=='operational'||h.checks?.database!=='ok'||h.checks?.authConfigured!==true||h.checks?.apiKeyPepperConfigured!==true) { console.error('Version 22 health verification failed'); process.exit(1); } console.log('Version 22 runtime readiness verified');"
