@@ -50,5 +50,14 @@
     "@tailwindcss/postcss": "4.3.3",
     "postcss": "^8.5.6",
     "@tailwindcss/node": "4.3.3"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "^8.0.2",
+      "effect": "^3.22.1"
+    },
+    "next": {
+      "postcss": "^8.5.34"
+    }
   }
 }
