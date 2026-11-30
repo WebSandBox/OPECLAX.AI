@@ -2,12 +2,13 @@
   "database_id": "d5e01c47-658f-4ed3-89c7-7c2189af8819",
   "database_name": "opeclax-pr1-c67178a-preview",
   "initial_migration": "0001_initial.sql",
-  "status": "blocked",
-  "verified_at": null,
-  "evidence": null,
+  "status": "verified",
+  "verified_at": "2026-11-30T18:10:01Z",
+  "evidence": "Read-only schema parity check against migrations/0001_initial.sql and prisma/schema.prisma: all 7 application table definitions and all 8 expected indexes match; DocCategory seed cat_getting_started matches the migration; foreign_key_check returned zero violations; no application user/API data existed. Wrangler-compatible d1_migrations ledger was then created using the same schema observed on legacy D1 f9a63ad9-c3db-472f-8662-0a86250b86b0, and exactly one record (0001_initial.sql) was inserted. Post-write read-back confirmed id=1, name=0001_initial.sql, 7 application tables, 8 expected indexes, and zero FK violations. Cloudflare query metadata confirmed writes were limited to the migration ledger.",
   "inspection": {
     "application_tables_present": 7,
-    "migration_ledger_table_present": false,
+    "migration_ledger_table_present": true,
+    "migration_ledger_rows": 1,
     "foreign_key_violations": 0,
     "user_rows": 0,
     "api_key_rows": 0,
@@ -15,7 +16,8 @@
     "audit_event_rows": 0,
     "doc_category_rows": 1,
     "doc_page_rows": 0,
-    "rate_limit_bucket_rows": 0
+    "rate_limit_bucket_rows": 0,
+    "expected_application_indexes": 8
   },
-  "reason": "The existing application schema is present, but sqlite_master has no d1_migrations table. Applying 0001_initial.sql would attempt to create tables that already exist. A reviewed baseline reconciliation is required before migrations can run."
+  "reason": null
 }
