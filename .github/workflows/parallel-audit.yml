@@ -60,8 +60,21 @@ jobs:
           node-version: "22.12"
           cache: npm
 
+      - name: Refresh lockfile for scoped security overrides
+        if: matrix.id == 'dependency-integrity'
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
       - name: Install locked dependencies
         run: npm ci
+
+      - name: Upload regenerated lockfile for review
+        if: matrix.id == 'dependency-integrity' && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Run selected verification group
         shell: bash
