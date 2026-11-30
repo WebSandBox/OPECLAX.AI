@@ -61,7 +61,6 @@ jobs:
           cache: npm
 
       - name: Refresh lockfile for scoped security overrides
-        if: matrix.id == 'dependency-integrity'
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
       - name: Install locked dependencies
