@@ -44,6 +44,6 @@ export async function POST(request: Request) {
   await audit(session.id, "api_key.created", "api_key", key.id, { prefix: key.prefix, scopes: parsed.data.scopes });
   return NextResponse.json({
     apiKey: generated.raw,
-    key: { id: key.id, name: key.name, prefix: key.prefix, scopes: parsed.data.scopes, rateLimitPerMinute: key.rateLimitPerMinute, createdAt: key.createdAt, revokedAt: null }
+    key: { id: key.id, name: key.name, prefix: key.prefix, scopes: parsed.data.scopes, rateLimitPerMinute: key.rateLimitPerMinute, expiresAt: null, createdAt: key.createdAt, revokedAt: null }
   }, { status: 201 });
 }
