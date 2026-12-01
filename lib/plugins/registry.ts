@@ -8,7 +8,7 @@ export const PluginManifestSchema = z.object({
   kind: z.enum(["example", "integration"]),
   status: z.enum(["preview", "stable", "deprecated"]),
   requiredScopes: z.array(z.enum(["echo:write", "ai:execute"])).default([]),
-  sourcePath: z.string().startsWith("examples/plugins/"),
+  sourcePath: z.string().refine((path) => path.startsWith("examples/plugins/") && path.split("/").length === 3 && !path.includes("..")),
   homepage: z.string().url().optional()
 });
 
