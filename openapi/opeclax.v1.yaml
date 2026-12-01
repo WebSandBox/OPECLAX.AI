@@ -18,6 +18,47 @@ tags:
   - name: Documentation
 security: []
 paths:
+  /api/plugins:
+    get:
+      tags: [Plugins]
+      operationId: listPlugins
+      summary: List available plugin manifests
+      description: Returns the public, read-only plugin catalog. The initial catalog contains reference integrations and does not install or execute plugins.
+      responses:
+        "200":
+          description: Plugin registry catalog.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  registryVersion: { type: string }
+                  readOnly: { type: boolean, const: true }
+                  total: { type: integer }
+                  plugins:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PluginManifest"
+  /api/plugins/{id}:
+    get:
+      tags: [Plugins]
+      operationId: getPlugin
+      summary: Get a plugin manifest
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Plugin manifest.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  plugin: { $ref: "#/components/schemas/PluginManifest" }
+        "404": { description: Plugin not found. }
   /api/health:
     get:
       tags: [Platform]
@@ -462,6 +503,21 @@ components:
         revokedAt: { type: [string, "null"], format: date-time }
         lastUsedAt: { type: [string, "null"], format: date-time }
         createdAt: { type: string, format: date-time }
+    PluginManifest:
+      type: object
+      required: [id, name, version, description, kind, status, requiredScopes, sourcePath]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+        description: { type: string }
+        kind: { type: string, enum: [example, integration] }
+        status: { type: string, enum: [preview, stable, deprecated] }
+        requiredScopes:
+          type: array
+          items: { type: string, enum: [echo:write, ai:execute] }
+        sourcePath: { type: string }
+        homepage: { type: string, format: uri }
     Error:
       type: object
       properties:
