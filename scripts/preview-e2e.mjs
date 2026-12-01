@@ -119,6 +119,19 @@ try {
   assert(forbiddenScope.json.error?.code === "INSUFFICIENT_SCOPE", "API key without echo:write was not rejected");
   record("least-privilege scope enforcement", "HTTP 403");
 
+  const gatewayStatus = await expectStatus("/api/ai/gateway", {}, 200);
+  let providerFailureRecorded = false;
+  if (gatewayStatus.json.enabled === false) {
+    await expectStatus("/api/ai/gateway", {
+      method: "POST", useCookie: false, bearer: scopedRawKey,
+      body: { prompt: "Preview-only provider failure metering check" }
+    }, 503);
+    providerFailureRecorded = true;
+    record("disabled AI provider metering", "HTTP 503 without external provider invocation");
+  } else {
+    record("AI provider E2E", "SKIPPED because remote execution is enabled; no billable provider call was made");
+  }
+
   const invalidPayload = await expectStatus("/api/v1/echo", {
     method: "POST", useCookie: false, bearer: rawKey, body: { message: "" }
   }, 400);
@@ -165,7 +178,7 @@ try {
 
   const usage = await expectStatus("/api/usage", {}, 200);
   const breakdown = usage.json.last30Days?.statusBreakdown;
-  assert(breakdown && breakdown.successful >= 2 && breakdown.clientErrors >= 2 && breakdown.rateLimited >= 1, "Usage metering did not include successful and rejected authenticated requests");
+  assert(breakdown && breakdown.successful >= 2 && breakdown.clientErrors >= 2 && breakdown.rateLimited >= 1 && (!providerFailureRecorded || breakdown.serverErrors >= 1), "Usage metering did not include successful and rejected authenticated requests");
   record("usage metering", JSON.stringify(breakdown));
 
   const audit = await expectStatus("/api/audit?limit=20", {}, 200);
