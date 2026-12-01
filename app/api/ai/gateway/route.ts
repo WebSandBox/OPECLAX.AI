@@ -23,14 +23,6 @@ export async function POST(request: Request) {
   const apiKey = session ? null : await getApiKey(request);
   if (!session && !apiKey) return apiError("Sign in or provide an API key with ai:execute scope.", 401);
 
-  // Browser session requests require same-origin protection (CSRF).
-  // Bearer API-key requests are server-to-server and must not depend on an Origin header.
-  if (session && !await sameOrigin(request)) return apiError("Cross-origin request rejected.", 403);
-  if (apiKey) {
-    const scopes = Array.isArray(apiKey.scopes) ? apiKey.scopes : [];
-    if (!scopes.includes("ai:execute")) return apiError("The API key does not include ai:execute.", 403);
-  }
-
   const started = Date.now();
   const id = await requestId();
   const record = (statusCode: number) => recordApiUsage({
@@ -39,6 +31,20 @@ export async function POST(request: Request) {
     requestId: id, method: "POST", path: "/api/ai/gateway",
     statusCode, latencyMs: Date.now() - started
   });
+
+  // Browser session requests require same-origin protection (CSRF).
+  // Bearer API-key requests are server-to-server and must not depend on an Origin header.
+  if (session && !await sameOrigin(request)) {
+    await record(403);
+    return apiError("Cross-origin request rejected.", 403);
+  }
+  if (apiKey) {
+    const scopes = Array.isArray(apiKey.scopes) ? apiKey.scopes : [];
+    if (!scopes.includes("ai:execute")) {
+      await record(403);
+      return apiError("The API key does not include ai:execute.", 403);
+    }
+  }
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -52,6 +58,7 @@ export async function POST(request: Request) {
       : await rateLimitRequest(request, "opclax-ai-gateway", 5);
     if (!limit.allowed) { await record(429); return apiError("AI request limit reached. Try again in one minute.", 429); }
   } catch {
+    await record(503);
     return apiError("AI rate limiting is unavailable. Check the isolated Preview D1 binding.", 503);
   }
 
