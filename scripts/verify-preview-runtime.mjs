@@ -5,6 +5,14 @@ if (!origin) {
   throw new Error("PREVIEW_ORIGIN is required for the isolated Preview smoke test.");
 }
 
+const accessClientId = process.env.CF_ACCESS_CLIENT_ID;
+const accessClientSecret = process.env.CF_ACCESS_CLIENT_SECRET;
+if (!accessClientId || !accessClientSecret) {
+  throw new Error(
+    "CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET are required; refusing to run an unauthenticated Preview smoke test.",
+  );
+}
+
 const expected = [
   "zskbot/docs-developer-tools",
   "zskbot/OPECLAX-PAGES-PREVIEW",
@@ -29,6 +37,8 @@ async function getJson(path) {
         headers: {
           accept: "application/json",
           "cache-control": "no-cache",
+          "CF-Access-Client-Id": accessClientId,
+          "CF-Access-Client-Secret": accessClientSecret,
         },
         signal: AbortSignal.timeout(20_000),
       });
