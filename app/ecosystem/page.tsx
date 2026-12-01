@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ecosystemRepositories } from "@/lib/ecosystem-repositories";
+import EcosystemLiveStatus from "@/components/ecosystem-live-status";
 
 export const metadata = {
   title: "Ecosystem Repositories · OPECLAX.AI",
@@ -17,6 +18,7 @@ export default function EcosystemPage() {
       <div className="docs-page-meta"><span>{ecosystemRepositories.length} REPOSITORIES</span><span>{groups.length} DOMAINS</span><span>PREVIEW-FIRST</span></div>
       <div className="actions"><Link className="button" href="/platform">Platform roadmap ↗</Link><Link className="button" href="/docs">Developer docs ↗</Link></div>
     </section>
+    <EcosystemLiveStatus />
     {groups.map(group => {
       const items = ecosystemRepositories.filter(item => item.group === group);
       if (!items.length) return null;
