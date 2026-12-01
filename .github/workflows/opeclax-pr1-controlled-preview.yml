@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - fix/jekyll-liquid-actions-policies
+  workflow_dispatch:
+    inputs:
+      run_e2e:
+        description: "Run disposable account/API-key E2E tests (writes isolated Preview D1 and cleans up)"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,20 +73,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for path in / /api/health; do
+          for path in / /ecosystem /api/health /api/ecosystem/repositories; do
             status="$(curl --silent --show-error --output /tmp/response.body --dump-header /tmp/response.headers --write-out '%{http_code}' "$PREVIEW_BASE_URL$path")"
             echo "GET $path -> HTTP $status"
             test "$status" = "200"
             grep -i '^content-type:' /tmp/response.headers || true
-            head -c 1500 /tmp/response.body
+            head -c 2000 /tmp/response.body
             echo
-            if [ "$path" = "/api/health" ]; then
-              cp /tmp/response.body /tmp/health.json
+            if [ "$path" = "/api/health" ]; then cp /tmp/response.body /tmp/health.json; fi
+            if [ "$path" = "/api/ecosystem/repositories" ]; then
+              node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('/tmp/response.body','utf8'));if(d.access!=='read-only'||d.repositories?.length!==12)process.exit(1);console.log('Read-only repository metadata verified:',d.repositories.length)"
             fi
           done
           node -e "const fs=require('fs'); const h=JSON.parse(fs.readFileSync('/tmp/health.json','utf8')); if(h.status!=='operational'||h.checks?.database!=='ok'||h.checks?.authConfigured!==true||h.checks?.apiKeyPepperConfigured!==true) { console.error('Preview health readiness failed'); process.exit(1); } console.log('Preview runtime readiness verified');"
 
       - name: Run disposable Preview end-to-end flows
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_e2e == true }}
         shell: bash
         run: |
           set -euo pipefail
