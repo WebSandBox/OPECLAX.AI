@@ -89,10 +89,12 @@ Use foreign keys with owner isolation, unique constraints for one active install
 
 ## 9. API contract and implementation status
 
-**Implemented read-only:** `GET /api/plugins/{id}/versions/{version}` resolves only verified immutable release records. The release catalogue intentionally remains empty until a source commit and SHA-256 digest for the exact distributable artifact are independently verified; an unverified version returns `404` rather than fabricated provenance. Contract tests cover the empty-catalogue and invalid-provenance cases.
+**Implemented read-only:**
+- `GET /api/plugins`: list available, validated manifests.
+- `GET /api/plugins/{id}`: retrieve one validated manifest.
+- `GET /api/plugins/{id}/versions/{version}`: resolve only verified immutable release records. The release catalogue intentionally remains empty until a source commit and SHA-256 digest for the exact distributable artifact are independently verified; an unverified version returns `404` rather than fabricated provenance. Contract tests cover the empty-catalogue and invalid-provenance cases.
 
 **Still proposed (not implemented):**
-- `GET /api/plugins`: list available, validated manifests.
 - `POST /api/plugin-installations/reviews`: create a short-lived review/consent challenge.
 - `POST /api/plugin-installations`: confirm installation against the challenge and exact version/digest/capability set.
 - `GET /api/plugin-installations`: list the current developer's installations.
