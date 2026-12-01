@@ -59,29 +59,120 @@ function extractOpenAIText(payload: unknown): string {
     .map((part) => part.text).join("\n").trim();
 }
 
-async function callRemote(provider: GatewayProvider, prompt: string, system: string | undefined, env: GatewayEnv, fetcher: typeof fetch, timeoutMs = 30_000): Promise<GatewayResult> {
-  const isClaude = provider === "claude";
-  const apiKey = isClaude ? env.ANTHROPIC_API_KEY : env.OPENAI_API_KEY;
+
+export type ProviderRequestContext = {
+  apiKey: string;
+  model: string;
+  prompt: string;
+  system?: string;
+  signal: AbortSignal;
+  env: GatewayEnv;
+};
+
+export type ProviderAdapter = {
+  id: GatewayProvider;
+  endpoint: string;
+  credential(env: GatewayEnv): string | undefined;
+  model(env: GatewayEnv): string;
+  request(context: ProviderRequestContext): RequestInit;
+  parse(payload: unknown): string;
+};
+
+function openAiRequest(context: ProviderRequestContext): RequestInit {
+  return {
+    method: "POST",
+    signal: context.signal,
+    headers: { "content-type": "application/json", authorization: "Bearer " + context.apiKey },
+    body: JSON.stringify({
+      model: context.model,
+      input: context.system
+        ? [{ role: "system", content: context.system }, { role: "user", content: context.prompt }]
+        : context.prompt,
+      max_output_tokens: 1536,
+      store: false
+    })
+  };
+}
+
+function claudeRequest(context: ProviderRequestContext): RequestInit {
+  return {
+    method: "POST",
+    signal: context.signal,
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": context.apiKey,
+      "anthropic-version": context.env.ANTHROPIC_VERSION || "2026-10-21"
+    },
+    body: JSON.stringify({
+      model: context.model,
+      max_tokens: 1536,
+      ...(context.system ? { system: context.system } : {}),
+      messages: [{ role: "user", content: context.prompt }]
+    })
+  };
+}
+
+function extractClaudeText(payload: unknown): string {
+  if (!payload || typeof payload !== "object") return "";
+  const value = payload as { content?: Array<{ type?: string; text?: string }> };
+  return (value.content ?? []).filter((part) => part.type === "text")
+    .map((part) => part.text ?? "").join("\\n").trim();
+}
+
+const PROVIDER_ADAPTERS: Record<GatewayProvider, ProviderAdapter> = {
+  openai: {
+    id: "openai",
+    endpoint: "https://api.openai.com/v1/responses",
+    credential: (env) => env.OPENAI_API_KEY,
+    model: (env) => env.OPENAI_MODEL || DEFAULT_MODELS.openai,
+    request: openAiRequest,
+    parse: extractOpenAIText
+  },
+  codex: {
+    id: "codex",
+    endpoint: "https://api.openai.com/v1/responses",
+    credential: (env) => env.OPENAI_API_KEY,
+    model: (env) => env.OPENAI_CODEX_MODEL || DEFAULT_MODELS.codex,
+    request: openAiRequest,
+    parse: extractOpenAIText
+  },
+  claude: {
+    id: "claude",
+    endpoint: "https://api.anthropic.com/v1/messages",
+    credential: (env) => env.ANTHROPIC_API_KEY,
+    model: (env) => env.ANTHROPIC_MODEL || DEFAULT_MODELS.claude,
+    request: claudeRequest,
+    parse: extractClaudeText
+  }
+};
+
+export function getProviderAdapter(provider: GatewayProvider): ProviderAdapter {
+  return PROVIDER_ADAPTERS[provider];
+}
+
+export function listProviderAdapters(): GatewayProvider[] {
+  return Object.keys(PROVIDER_ADAPTERS) as GatewayProvider[];
+}
+
+async function callRemote(
+  provider: GatewayProvider,
+  prompt: string,
+  system: string | undefined,
+  env: GatewayEnv,
+  fetcher: typeof fetch,
+  timeoutMs = 30_000
+): Promise<GatewayResult> {
+  const adapter = getProviderAdapter(provider);
+  const apiKey = adapter.credential(env);
   if (!apiKey) throw new RemoteProviderError(provider + " is not configured on this Preview.", provider);
-  const model = provider === "claude" ? env.ANTHROPIC_MODEL || DEFAULT_MODELS.claude
-    : provider === "codex" ? env.OPENAI_CODEX_MODEL || DEFAULT_MODELS.codex
-      : env.OPENAI_MODEL || DEFAULT_MODELS.openai;
+  const model = adapter.model(env);
+  const signal = AbortSignal.timeout(timeoutMs);
 
   let response: Response;
-  const signal = AbortSignal.timeout(timeoutMs);
   try {
-    response = await fetcher(isClaude ? "https://api.anthropic.com/v1/messages" : "https://api.openai.com/v1/responses",
-      isClaude ? {
-        method: "POST",
-        signal,
-        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": env.ANTHROPIC_VERSION || "2026-10-21" },
-        body: JSON.stringify({ model, max_tokens: 1536, ...(system ? { system } : {}), messages: [{ role: "user", content: prompt }] })
-      } : {
-        method: "POST",
-        signal,
-        headers: { "content-type": "application/json", authorization: "Bearer " + apiKey },
-        body: JSON.stringify({ model, input: system ? [{ role: "system", content: system }, { role: "user", content: prompt }] : prompt, max_output_tokens: 1536, store: false })
-      });
+    response = await fetcher(adapter.endpoint, adapter.request({
+      apiKey, model, prompt, system, signal, env
+    }));
   } catch {
     if (signal.aborted) throw new RemoteProviderError(provider + " request timed out after " + timeoutMs + "ms.", provider, 408);
     throw new RemoteProviderError(provider + " could not be reached.", provider);
@@ -89,13 +180,15 @@ async function callRemote(provider: GatewayProvider, prompt: string, system: str
 
   if (!response.ok) {
     const retryableStatus = response.status === 408 || response.status === 429 || response.status >= 500;
-    throw new RemoteProviderError(provider + " request failed (" + response.status + ")" + (retryableStatus ? "; controlled fallback may continue" : "") + ".", provider, response.status);
+    throw new RemoteProviderError(
+      provider + " request failed (" + response.status + ")" + (retryableStatus ? "; controlled fallback may continue" : "") + ".",
+      provider,
+      response.status
+    );
   }
 
-  const payload = await response.json().catch(() => null) as { content?: Array<{ type?: string; text?: string }> } | null;
-  const output = isClaude
-    ? (payload?.content ?? []).filter((part) => part.type === "text").map((part) => part.text ?? "").join("\n").trim()
-    : extractOpenAIText(payload);
+  const payload = await response.json().catch(() => null);
+  const output = adapter.parse(payload);
   if (!output) throw new RemoteProviderError(provider + " returned an empty text response.", provider);
   return { provider, model, output };
 }
