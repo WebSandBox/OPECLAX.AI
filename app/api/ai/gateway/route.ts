@@ -89,7 +89,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "The AI request failed.";
     const status = message.includes("disabled") || message.includes("not configured") || message.includes("No remote provider") ? 503
-      : message.includes("(429)") ? 429 : message.includes("timed out") ? 504 : 502;
+      : message.includes("(429)") ? 429 : message.includes("(408)") || message.includes("timed out") ? 504 : 502;
     await record(status);
     return NextResponse.json({ error: { message, requestId: id } }, {
       status,
