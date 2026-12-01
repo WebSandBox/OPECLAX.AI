@@ -1,0 +1,131 @@
+name: Preview Runtime Registry Verification
+
+on:
+  push:
+    branches:
+      - chore/zscaler-nonblocking-release-policy
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/preview-runtime-registry.yml"
+      - "app/api/ecosystem/repositories/route.ts"
+      - "lib/ecosystem-repositories.ts"
+      - "wrangler.pr1-preview.jsonc"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-runtime-registry-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  registry-runtime:
+    name: Read-only Preview registry probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe health and registry endpoints
+        env:
+          PREVIEW_ORIGIN: https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev
+        run: |
+          node --input-type=module <<'NODE'
+          const origin = process.env.PREVIEW_ORIGIN;
+          const expectedPrivate = new Set(["OCodejs/eve-chat-template"]);
+          const expected = [
+            "zskbot/docs-developer-tools",
+            "zskbot/OPECLAX-PAGES-PREVIEW",
+            "OCodejs/OCODEJS",
+            "OCodejs/ocodejs.github.io",
+            "zskbot/gh-aw",
+            "zskbot/roadmap",
+            "OCodejs/cli-hub",
+            "OCodejs/eve-chat-template",
+            "Velclaw/jev-and-ai-sdk",
+            "OCodejs/codespaces",
+            "OCodejs/studio",
+            "Velclaw/ocode.js"
+          ];
+
+          async function get(path) {
+            const response = await fetch(new URL(path, origin), {
+              headers: { accept: "application/json", "cache-control": "no-cache" },
+              signal: AbortSignal.timeout(20000)
+            });
+            const body = await response.json().catch(() => null);
+            return { status: response.status, body };
+          }
+
+          const health = await get("/api/health");
+          console.log("HEALTH_STATUS=" + health.status);
+          console.log("HEALTH_BODY=" + JSON.stringify(health.body));
+
+          const registry = await get("/api/ecosystem/repositories");
+          if (registry.status !== 200 || !registry.body || !Array.isArray(registry.body.repositories)) {
+            throw new Error("Registry endpoint did not return HTTP 200 with a repositories array.");
+          }
+
+          const rows = registry.body.repositories;
+          const byName = new Map(rows.map((row) => [`${row.owner}/${row.name}`, row]));
+          const classified = {
+            ok: [],
+            private_access_denied_or_hidden: [],
+            rate_limited: [],
+            forbidden: [],
+            missing_public: [],
+            other_errors: [],
+            absent_from_registry: []
+          };
+
+          for (const name of expected) {
+            const row = byName.get(name);
+            if (!row) {
+              classified.absent_from_registry.push(name);
+              continue;
+            }
+            if (!row.error) {
+              classified.ok.push(name);
+            } else if (row.error === "rate_limited") {
+              classified.rate_limited.push(name);
+            } else if (row.error === "forbidden") {
+              classified.forbidden.push(name);
+            } else if (row.error === "not_found" && expectedPrivate.has(name)) {
+              classified.private_access_denied_or_hidden.push(name);
+            } else if (row.error === "not_found") {
+              classified.missing_public.push(name);
+            } else {
+              classified.other_errors.push({ repository: name, category: row.error });
+            }
+          }
+
+          const unexpected = rows.map((row) => `${row.owner}/${row.name}`).filter((name) => !expected.includes(name));
+          const summary = {
+            endpointStatus: registry.status,
+            authentication: registry.body.authentication ?? "unknown",
+            reportedTotal: registry.body.summary?.total ?? rows.length,
+            reportedSuccessful: registry.body.summary?.successful ?? null,
+            reportedFailed: registry.body.summary?.failed ?? null,
+            observedRows: rows.length,
+            expectedRows: expected.length,
+            unexpectedRepositories: unexpected,
+            classifications: classified
+          };
+          console.log("REGISTRY_EVIDENCE=" + JSON.stringify(summary));
+
+          if (summary.authentication !== "read-only-token") {
+            throw new Error("Preview registry did not confirm read-only-token authentication.");
+          }
+          if (rows.length !== expected.length || expected.some((name) => !byName.has(name))) {
+            throw new Error("Registry does not contain exactly the 12 configured repositories.");
+          }
+          if (classified.rate_limited.length || classified.forbidden.length ||
+              classified.missing_public.length || classified.absent_from_registry.length ||
+              classified.other_errors.length || classified.private_access_denied_or_hidden.length ||
+              unexpected.length || classified.ok.length !== expected.length) {
+            throw new Error("Registry runtime verification failed; inspect REGISTRY_EVIDENCE for classification.");
+          }
+
+          console.log("RESULT=PASS: all 12 repositories are readable through the Preview Worker's read-only token.");
+          NODE
