@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { isAllowedOrigin } from "@/lib/origin";
+import { clientIpFromHeaders, isAllowedOrigin } from "@/lib/origin";
 
 const COOKIE_NAME = "okk_session";
 const SESSION_SECONDS = 60 * 60 * 24 * 7;
@@ -71,8 +71,7 @@ export async function rateLimit(bucketKey: string, limit: number) {
 }
 
 export async function rateLimitRequest(request: Request, scope: string, limit: number) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") || "unknown";
+  const ip = clientIpFromHeaders(request.headers);
   const fingerprint = createHmac("sha256", authKey()).update(ip).digest("hex").slice(0, 32);
   return rateLimit(`${scope}:${fingerprint}`, limit);
 }

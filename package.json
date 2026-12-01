@@ -18,7 +18,9 @@
     "db:validate": "prisma validate",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "npm run cf:build && wrangler dev",
-    "db:migrate:preview": "wrangler d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.jsonc",
+    "cf:check-preview-d1": "node scripts/check-preview-d1-config.mjs",
+    "cf:deploy:preview": "npm run cf:check-preview-d1 && npm run build && npm run cf:build && npx wrangler deploy --config wrangler.pr1-preview.jsonc",
+    "db:migrate:preview": "npm run cf:check-preview-d1 && node scripts/check-preview-d1-migration-baseline.mjs && npx wrangler d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.jsonc",
     "wiki:check": "node scripts/check-wiki-links.mjs"
   },
   "dependencies": {
@@ -46,8 +48,16 @@
     "tsx": "4.20.6",
     "typescript": "5.9.3",
     "wrangler": "4.169.0",
-    "tailwindcss": "^4.3.5",
-    "@tailwindcss/postcss": "^4.3.5",
-    "postcss": "^8.5.6"
+    "tailwindcss": "4.3.3",
+    "@tailwindcss/postcss": "4.3.3",
+    "postcss": "^8.5.34",
+    "@tailwindcss/node": "4.3.3"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "^8.0.2",
+      "effect": "^3.22.1"
+    },
+    "postcss": "$postcss"
   }
 }

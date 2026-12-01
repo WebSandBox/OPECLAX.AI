@@ -7,9 +7,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zskbot/OPECLAX.AI">GitHub repository</a> ·
+  <a href="https://github.com/WebSandBox/OPECLAX.AI">GitHub repository</a> ·
   <a href="openapi/opeclax.v1.yaml">OpenAPI 3.1</a> ·
   <a href="wiki/README.md">Project Wiki</a> ·
+  <a href="docs/ecosystem-repository-registry.md">Ecosystem Registry</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="SECURITY.md">Security</a>
 </p>
@@ -20,7 +21,7 @@
 
 OPECLAX.AI is the product identity and `https://opeclax.ai` is the selected public domain. DNS records and custom-domain routing are intentionally unchanged by this repository rebrand. Existing Cloudflare Worker names, D1 resource identifiers, API-key prefixes and other `okk`-prefixed runtime identifiers remain compatibility names until a separately reviewed infrastructure migration; no database schema or Production resource is changed here.
 
-OPECLAX.AI is the next brand evolution of the OPECLAX.AI open-source developer portal and API platform. The repository contains a Next.js application, a static GitHub Pages review surface, Cloudflare Workers Preview configuration, API documentation and security-focused developer workflows.
+OPECLAX.AI is an open-source developer portal and API platform. The repository contains a Next.js application, a static GitHub Pages review surface, Cloudflare Workers Preview configuration, API documentation and security-focused developer workflows.
 
 The application code includes:
 
@@ -31,7 +32,9 @@ The application code includes:
 - An administrator-protected documentation editor and category APIs.
 - A browser-only terminal simulator for safe, predefined examples.
 
-**Current execution map:** the active delivery contract is [the ten-workstream plan](docs/opeclax-10-workstreams.md), with the [Preview verification matrix](docs/preview-verification-matrix.md). The earlier seven-project document is retained as the initial foundation grouping; it does not replace the current ten-workstream scope.\n\n**Important:** feature presence in the repository is not the same as a verified live service. CI and runtime checks must pass before any feature is described as production-ready. The current release policy is Preview-first; no Production deployment, custom domain or DNS route is part of this work.
+**Current execution map:** the active delivery contract is [the ten-workstream plan](docs/opeclax-10-workstreams.md), with the [Preview verification matrix](docs/preview-verification-matrix.md). The earlier seven-project document is retained as the initial foundation grouping; it does not replace the current ten-workstream scope.
+
+**Important:** feature presence in the repository is not the same as a verified live service. CI and runtime checks must pass before any feature is described as production-ready. The current release policy is Preview-first; no Production deployment, custom domain or DNS route is part of this work.
 
 ## Architecture
 
@@ -64,7 +67,7 @@ flowchart TB
 | Static review surface | Root `index.html` for GitHub Pages |
 | Production | Not configured by this Preview workflow |
 
-The target Cloudflare Worker script is named `okk`. The isolated Preview configuration for branch `feat/okk-preview-isolated-20261129` is set to use the dedicated D1 database `okk-preview-isolated` (APAC), bound as `DB`. The Preview binding overrides the default Wrangler D1 binding; it does not point Preview at the shared `okk-preview` database. The D1 database exists, but its migrations have not been run. Cloudflare Workers Builds is connected to GitHub with Previews enabled. The platform tracker records a successful isolated Preview build from commit 92e56e1. The application runtime and route behavior still require independent HTTP verification, including /api/health. The isolated Worker has workers.dev disabled and no custom routes; Production deploy is explicitly disabled. GitHub Pages can serve the static review page; it cannot run Next.js server routes, authentication or database queries.
+The default Wrangler configuration retains the legacy `okk` Worker and `okk-preview-isolated` D1 binding for compatibility. The PR-specific isolated Preview configuration (`wrangler.pr1-preview.jsonc`) targets Worker `opeclax-pr1-c67178a-preview` and the dedicated D1 database `opeclax-pr1-c67178a-preview` (`d5e01c47-658f-4ed3-89c7-7c2189af8819`), bound as `DB`; the migration configuration points to the same database. A schema-parity audit recorded the seven application tables, eight expected indexes, one Getting Started category seed, zero foreign-key violations and no user/API-key/usage data. The initial `0001_initial.sql` baseline is recorded in the D1 migration ledger; do not reapply it. Future schema changes must use separately reviewed migrations. The PR-specific controlled workflow builds and deploys only this isolated Preview Worker, then checks `/` and `/api/health`. The latest commit still requires its own completed deployment and runtime verification before release. Production deployment and custom-domain routing remain separate approvals. GitHub Pages serves only the static root review page; it cannot run Next.js server routes, authentication or database queries.
 
 Prisma's D1 adapter is a Preview feature, and D1 does not provide PostgreSQL-equivalent transaction guarantees. Critical write paths require additional review and integration testing before Production.
 

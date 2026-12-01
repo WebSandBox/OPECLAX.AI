@@ -19,3 +19,14 @@ export function isAllowedOrigin(requestUrl: string, originHeader: string | null,
     return false;
   }
 }
+
+export function clientIpFromHeaders(headers: Headers): string {
+  // Cloudflare overwrites this header at the edge; prefer it over client-forwarded values.
+  const cloudflareIp = headers.get("cf-connecting-ip")?.trim();
+  if (cloudflareIp) return cloudflareIp;
+
+  const forwardedIp = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (forwardedIp) return forwardedIp;
+
+  return headers.get("x-real-ip")?.trim() || "unknown";
+}

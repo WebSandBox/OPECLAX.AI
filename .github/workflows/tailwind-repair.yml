@@ -1,0 +1,62 @@
+name: Tailwind dependency repair validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/tailwind-repair.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tailwind-repair-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify committed lockfile and application
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: "file:./ci.sqlite"
+      AUTH_SECRET: "ci-dummy-auth-secret-minimum-32-bytes-long"
+      API_KEY_PEPPER: "ci-dummy-api-key-pepper-minimum-32-bytes"
+      APP_ORIGIN: "http://localhost:3000"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout pull request source
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.12"
+          cache: npm
+
+      - name: Verify package lock is reproducible
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
+
+      - name: Install exact lockfile dependencies
+        run: npm ci
+
+      - name: Prisma validation
+        run: npm run db:validate
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: TypeScript
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Next.js production build
+        run: npm run build
+
+      - name: Cloudflare OpenNext build
+        run: npm run cf:build

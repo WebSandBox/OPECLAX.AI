@@ -1,0 +1,152 @@
+import { randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
+
+const baseUrl = process.env.PREVIEW_BASE_URL;
+const origin = process.env.APP_ORIGIN;
+const email = process.env.PREVIEW_E2E_EMAIL;
+const password = process.env.PREVIEW_E2E_PASSWORD;
+
+if (!baseUrl || !origin || !email || !password) {
+  throw new Error("Missing Preview E2E environment configuration");
+}
+
+const base = baseUrl.replace(/\/$/, "");
+let cookie = "";
+let userId = "";
+let keyId = "";
+let testsPassed = false;
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function record(name, detail = "PASS") {
+  console.log(`E2E ${name}: ${detail}`);
+}
+
+async function request(path, { method = "GET", body, bearer, useCookie = true } = {}) {
+  const headers = new Headers({ accept: "application/json" });
+  if (["POST", "DELETE", "PATCH"].includes(method)) headers.set("origin", origin);
+  if (body !== undefined) headers.set("content-type", "application/json");
+  if (useCookie && cookie) headers.set("cookie", cookie);
+  if (bearer) headers.set("authorization", `Bearer ${bearer}`);
+  const response = await fetch(`${base}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    redirect: "manual"
+  });
+  const setCookie = response.headers.getSetCookie?.() ?? [];
+  const sessionCookie = setCookie.find((value) => value.startsWith("okk_session="));
+  if (sessionCookie) cookie = sessionCookie.split(";", 1)[0];
+  const text = await response.text();
+  let json;
+  try { json = text ? JSON.parse(text) : {}; } catch { throw new Error(`${method} ${path} returned non-JSON HTTP ${response.status}`); }
+  return { response, json };
+}
+
+async function expectStatus(path, options, expected) {
+  const result = await request(path, options);
+  assert(result.response.status === expected, `${options?.method ?? "GET"} ${path}: expected HTTP ${expected}, got ${result.response.status}: ${JSON.stringify(result.json)}`);
+  return result;
+}
+
+try {
+  const registered = await expectStatus("/api/auth/register", {
+    method: "POST",
+    useCookie: false,
+    body: { email, password, name: "Disposable Preview E2E" }
+  }, 201);
+  userId = registered.json.user?.id ?? "";
+  assert(userId && registered.json.user.email === email, "Registration response did not include the expected test user");
+  assert(cookie.startsWith("okk_session="), "Registration did not set the session cookie");
+  record("registration", "HTTP 201 + session cookie");
+
+  const meAfterRegister = await expectStatus("/api/auth/me", {}, 200);
+  assert(meAfterRegister.json.user?.id === userId, "Registration session did not resolve to the created user");
+  record("session after registration");
+
+  cookie = "";
+  const loggedIn = await expectStatus("/api/auth/login", {
+    method: "POST",
+    useCookie: false,
+    body: { email, password }
+  }, 200);
+  assert(loggedIn.json.user?.id === userId && cookie.startsWith("okk_session="), "Login did not return the expected user and session cookie");
+  record("login", "HTTP 200 + session cookie");
+
+  const meAfterLogin = await expectStatus("/api/auth/me", {}, 200);
+  assert(meAfterLogin.json.user?.id === userId, "Login session did not resolve to the created user");
+  record("session after login");
+
+  const emptyKeys = await expectStatus("/api/keys", {}, 200);
+  assert(Array.isArray(emptyKeys.json.keys) && emptyKeys.json.keys.length === 0, "New test account should have no API keys");
+  record("API key list before creation");
+
+  const created = await expectStatus("/api/keys", {
+    method: "POST",
+    body: { name: "Disposable Preview E2E", scopes: ["echo:write"] }
+  }, 201);
+  const rawKey = created.json.apiKey;
+  keyId = created.json.key?.id ?? "";
+  assert(typeof rawKey === "string" && rawKey.startsWith("okk_live_") && keyId, "API key creation response is incomplete");
+  record("API key creation", "HTTP 201; raw key withheld");
+
+  const listed = await expectStatus("/api/keys", {}, 200);
+  const listedKey = listed.json.keys?.find((item) => item.id === keyId);
+  assert(listedKey && listedKey.revokedAt === null, "Created API key was not listed as active");
+  record("API key list after creation");
+
+  const message = `preview-e2e-${randomUUID()}`;
+  const echoed = await expectStatus("/api/v1/echo", {
+    method: "POST",
+    useCookie: false,
+    bearer: rawKey,
+    body: { message }
+  }, 200);
+  assert(echoed.json.data?.echo === message && echoed.json.meta?.requestId, "Echo API response did not match the sent message");
+  record("Echo API with valid key", "HTTP 200 + matching payload");
+
+  await expectStatus(`/api/keys/${encodeURIComponent(keyId)}`, { method: "DELETE" }, 200);
+  record("API key revocation", "HTTP 200");
+
+  const revokedEcho = await expectStatus("/api/v1/echo", {
+    method: "POST",
+    useCookie: false,
+    bearer: rawKey,
+    body: { message: "revoked-key-must-fail" }
+  }, 401);
+  assert(revokedEcho.json.error?.code === "UNAUTHORIZED", "Revoked key did not return the expected unauthorized error");
+  record("Echo API with revoked key", "HTTP 401");
+
+  const afterRevoke = await expectStatus("/api/keys", {}, 200);
+  const revokedKey = afterRevoke.json.keys?.find((item) => item.id === keyId);
+  assert(revokedKey?.revokedAt, "Revoked API key was not persisted as revoked");
+  record("Revocation persisted");
+  testsPassed = true;
+} finally {
+  const escapedEmail = email.replaceAll("'", "''");
+  const cleanupSql = [
+    `DELETE FROM "AuditEvent" WHERE actorId IN (SELECT id FROM "User" WHERE email = '${escapedEmail}') OR (targetType = 'api_key' AND targetId IN (SELECT id FROM "ApiKey" WHERE userId IN (SELECT id FROM "User" WHERE email = '${escapedEmail}')));`,
+    `DELETE FROM "ApiUsage" WHERE userId IN (SELECT id FROM "User" WHERE email = '${escapedEmail}');`,
+    `DELETE FROM "ApiKey" WHERE userId IN (SELECT id FROM "User" WHERE email = '${escapedEmail}');`,
+    `DELETE FROM "User" WHERE email = '${escapedEmail}';`
+  ].join(" ");
+  const cleanup = spawnSync("npx", [
+    "wrangler", "d1", "execute", "opeclax-pr1-c67178a-preview",
+    "--remote", "--config", "wrangler.pr1-preview.jsonc", "--command", cleanupSql
+  ], { encoding: "utf8", env: process.env });
+  if (cleanup.stdout) console.log(cleanup.stdout.trim());
+  if (cleanup.status !== 0) {
+    if (cleanup.stderr) console.error(cleanup.stderr.trim());
+    console.error("E2E cleanup: FAILED — manual read-only verification and targeted cleanup required");
+    process.exitCode = 1;
+  } else {
+    console.log("E2E cleanup: Wrangler D1 cleanup command completed");
+  }
+  if (!testsPassed) console.error("Preview E2E: FAILED");
+}
+
+if (testsPassed && process.exitCode !== 1) {
+  record("overall", "PASS");
+}

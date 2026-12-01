@@ -1,0 +1,97 @@
+name: OPECLAX PR #1 controlled Preview deploy
+
+on:
+  push:
+    branches:
+      - fix/jekyll-liquid-actions-policies
+  workflow_dispatch:
+    inputs:
+      run_e2e:
+        description: "Run disposable account/API-key E2E tests (automatic on branch pushes; manual opt-in for dispatch)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opeclax-pr1-controlled-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy-and-verify:
+    name: Build, deploy isolated Preview, verify runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: preview
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: f9b95733a2be8ca3c74ae17151cd4e30
+      DATABASE_URL: "file:./ci.sqlite"
+      AUTH_SECRET: "ci-build-only-auth-secret-not-used-at-runtime-0000000000000000"
+      API_KEY_PEPPER: "ci-build-only-api-key-pepper-not-used-at-runtime-0000000000000000"
+      APP_ORIGIN: "https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
+      NEXT_TELEMETRY_DISABLED: "1"
+      PREVIEW_BASE_URL: "https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
+      PREVIEW_E2E_EMAIL: "preview-e2e-${{ github.run_id }}-${{ github.run_attempt }}@opeclax.invalid"
+
+    steps:
+      - name: Checkout reviewed PR branch
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.12"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate Prisma schema
+        run: npm run db:validate
+
+      - name: Lint, typecheck and tests
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+
+      - name: Require existing Cloudflare deploy credential
+        shell: bash
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN. Preview deployment was not attempted."
+            exit 1
+          fi
+
+      - name: Guard, build and deploy isolated Preview
+        id: deploy
+        run: npm run cf:deploy:preview
+
+      - name: Verify Preview HTTP and runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in / /ecosystem /api/health /api/ecosystem/repositories; do
+            status="$(curl --silent --show-error --output /tmp/response.body --dump-header /tmp/response.headers --write-out '%{http_code}' "$PREVIEW_BASE_URL$path")"
+            echo "GET $path -> HTTP $status"
+            test "$status" = "200"
+            grep -i '^content-type:' /tmp/response.headers || true
+            head -c 2000 /tmp/response.body
+            echo
+            if [ "$path" = "/api/health" ]; then cp /tmp/response.body /tmp/health.json; fi
+            if [ "$path" = "/api/ecosystem/repositories" ]; then
+              node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('/tmp/response.body','utf8'));const rows=d.repositories||[];const ok=rows.filter(r=>!r.error&&r.defaultBranch&&r.updatedAt&&r.commit?.sha).length;console.log('GitHub live metadata:',JSON.stringify({authentication:d.authentication,summary:d.summary,successful:ok,total:rows.length}));if(d.access!=='read-only'||rows.length!==12||ok!==12){for(const r of rows.filter(x=>x.error||!x.commit?.sha))console.error(r.owner+'/'+r.name,JSON.stringify({error:r.error,errorMessage:r.errorMessage,metadataError:r.metadataError,rateLimitRemaining:r.rateLimitRemaining,rateLimitReset:r.rateLimitReset}));process.exit(1)}console.log('All 12 repositories returned branch, update timestamp and latest commit metadata.')"
+            fi
+          done
+          node -e "const fs=require('fs'); const h=JSON.parse(fs.readFileSync('/tmp/health.json','utf8')); if(h.status!=='operational'||h.checks?.database!=='ok'||h.checks?.authConfigured!==true||h.checks?.apiKeyPepperConfigured!==true) { console.error('Preview health readiness failed'); process.exit(1); } console.log('Preview runtime readiness verified');"
+
+      - name: Run disposable Preview end-to-end flows
+        if: ${{ always() && steps.deploy.outcome == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_e2e == true)) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PREVIEW_E2E_PASSWORD="$(openssl rand -hex 24)"
+          node scripts/preview-e2e.mjs

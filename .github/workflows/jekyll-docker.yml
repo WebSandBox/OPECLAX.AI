@@ -1,20 +1,14 @@
-name: Jekyll site CI
+name: Legacy Jekyll Docker CI (disabled)
 
 on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions: {}
 
 jobs:
-  build:
-
+  notice:
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
-    - name: Build the site in the jekyll/builder container
-      run: |
-        docker run \
-        -v ${{ github.workspace }}:/srv/jekyll -v ${{ github.workspace }}/_site:/srv/jekyll/_site \
-        jekyll/builder:latest /bin/bash -c "chmod -R 777 /srv/jekyll && jekyll build --future"
+      - name: Explain why Jekyll is disabled
+        run: |
+          echo "Disabled: repository documentation includes GitHub Docs Liquid tags such as data and ifversion and is not a standalone Jekyll site."
