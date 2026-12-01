@@ -90,7 +90,7 @@ jobs:
               classified.ok.push(name);
             } else if (row.error === "rate_limited") {
               classified.rate_limited.push(name);
-            } else if (row.error === "organization_policy_denied" || (row.error === "forbidden" && /forbids access via a personal access tokens? \\(classic\\)/i.test(String(row.errorMessage ?? "")))) {
+            } else if (row.error === "organization_policy_denied" || (row.error === "forbidden" && /forbids access via a personal access tokens? \(classic\)/i.test(String(row.errorMessage ?? "")))) {
               classified.organization_policy_denied.push(name);
             } else if (row.error === "forbidden") {
               classified.forbidden.push(name);
