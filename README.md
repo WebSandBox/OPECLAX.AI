@@ -20,7 +20,7 @@
 
 OPECLAX.AI is the product identity and `https://opeclax.ai` is the selected public domain. DNS records and custom-domain routing are intentionally unchanged by this repository rebrand. Existing Cloudflare Worker names, D1 resource identifiers, API-key prefixes and other `okk`-prefixed runtime identifiers remain compatibility names until a separately reviewed infrastructure migration; no database schema or Production resource is changed here.
 
-OPECLAX.AI is the next brand evolution of the OPECLAX.AI open-source developer portal and API platform. The repository contains a Next.js application, a static GitHub Pages review surface, Cloudflare Workers Preview configuration, API documentation and security-focused developer workflows.
+OPECLAX.AI is an open-source developer portal and API platform. The repository contains a Next.js application, a static GitHub Pages review surface, Cloudflare Workers Preview configuration, API documentation and security-focused developer workflows.
 
 The application code includes:
 
@@ -31,7 +31,9 @@ The application code includes:
 - An administrator-protected documentation editor and category APIs.
 - A browser-only terminal simulator for safe, predefined examples.
 
-**Current execution map:** the active delivery contract is [the ten-workstream plan](docs/opeclax-10-workstreams.md), with the [Preview verification matrix](docs/preview-verification-matrix.md). The earlier seven-project document is retained as the initial foundation grouping; it does not replace the current ten-workstream scope.\n\n**Important:** feature presence in the repository is not the same as a verified live service. CI and runtime checks must pass before any feature is described as production-ready. The current release policy is Preview-first; no Production deployment, custom domain or DNS route is part of this work.
+**Current execution map:** the active delivery contract is [the ten-workstream plan](docs/opeclax-10-workstreams.md), with the [Preview verification matrix](docs/preview-verification-matrix.md). The earlier seven-project document is retained as the initial foundation grouping; it does not replace the current ten-workstream scope.
+
+**Important:** feature presence in the repository is not the same as a verified live service. CI and runtime checks must pass before any feature is described as production-ready. The current release policy is Preview-first; no Production deployment, custom domain or DNS route is part of this work.
 
 ## Architecture
 
