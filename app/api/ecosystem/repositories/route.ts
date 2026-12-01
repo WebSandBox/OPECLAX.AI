@@ -26,22 +26,66 @@ type GithubRun = {
   updated_at?: string;
 };
 
-async function githubJson<T>(url: string): Promise<{ data: T | null; error: string | null }> {
+type GithubResult<T> = {
+  data: T | null;
+  error: string | null;
+  errorMessage: string | null;
+  rateLimitRemaining: string | null;
+  rateLimitReset: string | null;
+};
+
+async function githubJson<T>(url: string): Promise<GithubResult<T>> {
   try {
+    const token = process.env.GITHUB_READ_TOKEN;
     const response = await fetch(url, {
       headers: {
         Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28"
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "OPECLAX-AI-Ecosystem-Registry",
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
       next: { revalidate: 900 }
     });
+    const rateLimitRemaining = response.headers.get("x-ratelimit-remaining");
+    const rateLimitReset = response.headers.get("x-ratelimit-reset");
     if (!response.ok) {
-      const remaining = response.headers.get("x-ratelimit-remaining");
-      return { data: null, error: response.status === 403 && remaining === "0" ? "rate_limited" : `http_${response.status}` };
+      let message = "";
+      try {
+        const body = await response.json() as { message?: string };
+        message = body.message?.slice(0, 240) ?? "";
+      } catch {
+        message = response.statusText;
+      }
+      const error = response.status === 403 && rateLimitRemaining === "0"
+        ? "rate_limited"
+        : response.status === 403
+          ? "forbidden"
+          : response.status === 404
+            ? "not_found"
+            : `http_${response.status}`;
+      return {
+        data: null,
+        error,
+        errorMessage: message || null,
+        rateLimitRemaining,
+        rateLimitReset
+      };
     }
-    return { data: await response.json() as T, error: null };
-  } catch {
-    return { data: null, error: "network_error" };
+    return {
+      data: await response.json() as T,
+      error: null,
+      errorMessage: null,
+      rateLimitRemaining,
+      rateLimitReset
+    };
+  } catch (cause) {
+    return {
+      data: null,
+      error: "network_error",
+      errorMessage: cause instanceof Error ? cause.message.slice(0, 240) : "Unknown network error",
+      rateLimitRemaining: null,
+      rateLimitReset: null
+    };
   }
 }
 
@@ -51,9 +95,17 @@ export async function GET() {
     const repositoryResult = await githubJson<GithubRepo>(base);
     if (!repositoryResult.data) {
       return {
-        owner: item.owner, name: item.name, url: item.url,
-        error: repositoryResult.error, defaultBranch: null, updatedAt: null,
-        commit: null, workflow: null
+        owner: item.owner,
+        name: item.name,
+        url: item.url,
+        error: repositoryResult.error,
+        errorMessage: repositoryResult.errorMessage,
+        rateLimitRemaining: repositoryResult.rateLimitRemaining,
+        rateLimitReset: repositoryResult.rateLimitReset,
+        defaultBranch: null,
+        updatedAt: null,
+        commit: null,
+        workflow: null
       };
     }
 
@@ -86,15 +138,28 @@ export async function GET() {
         url: latestWorkflow.html_url ?? item.url,
         updatedAt: latestWorkflow.updated_at ?? null
       } : null,
-      metadataError: commitResult.error || workflowResult.error || null
+      metadataError: commitResult.error,
+      metadataErrorMessage: commitResult.errorMessage,
+      workflowError: workflowResult.error,
+      workflowErrorMessage: workflowResult.errorMessage,
+      rateLimitRemaining: repositoryResult.rateLimitRemaining,
+      rateLimitReset: repositoryResult.rateLimitReset
     };
   }));
 
+  const successfulRepositories = repositories.filter((item) => !item.error && Boolean(item.defaultBranch && item.updatedAt && item.commit?.sha)).length;
+  const failedRepositories = repositories.length - successfulRepositories;
   const response = NextResponse.json({
     source: "GitHub REST API",
     access: "read-only",
+    authentication: process.env.GITHUB_READ_TOKEN ? "read-only-token" : "unauthenticated",
     fetchedAt: new Date().toISOString(),
     cacheTtlSeconds: 900,
+    summary: {
+      total: repositories.length,
+      successful: successfulRepositories,
+      failed: failedRepositories
+    },
     repositories
   });
   response.headers.set("Cache-Control", "public, max-age=0, s-maxage=900, stale-while-revalidate=3600");
