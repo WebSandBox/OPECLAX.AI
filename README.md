@@ -79,10 +79,13 @@ Prisma's D1 adapter is a Preview feature, and D1 does not provide PostgreSQL-equ
 | Developer identity | Registration, login, signed HTTP-only sessions |
 | API key management | Create, list, revoke; one-time raw-key display |
 | API security | HMAC-SHA256 fingerprints, scopes, expiry and revocation checks |
-| Usage | Per-minute rate limiting, metrics and audit events |
+| Usage | Per-minute rate limiting, per-request 2xx/4xx/429/5xx metering and audit events |
 | Documentation administration | Admin-only document and category APIs/editor |
 | Health | `GET /api/health` |
 | Terminal | Safe browser-side command simulator; no server shell |
+| TypeScript SDK | Zero-dependency typed client in `sdk/typescript/` |
+| Plugin registry | Read-only manifest catalog and Echo integration starter |
+| AI Gateway | Provider adapter registry for OpenAI, Claude and Codex with controlled fallback |
 | OAuth/OIDC, email verification and recovery | Not implemented yet |
 | Billing, webhooks and generic reverse-proxy gateway | Not implemented yet |
 
@@ -118,6 +121,10 @@ Planning and grant documents:
 | GET / POST | `/api/keys` | Authenticated session |
 | DELETE | `/api/keys/:id` | Key owner |
 | GET | `/api/usage` | Authenticated session |
+| GET | `/api/audit` | Authenticated session, actor-scoped cursor pagination |
+| GET | `/api/plugins` | Public read-only registry |
+| GET | `/api/plugins/:id` | Public plugin manifest |
+| POST | `/api/ai/gateway` | Session or API key with `ai:execute` scope |
 | GET | `/api/docs` | Public |
 | POST | `/api/docs` | Admin session |
 | GET | `/api/docs/:slug` | Public |
@@ -125,7 +132,7 @@ Planning and grant documents:
 | GET / POST | `/api/admin/categories` | Admin session |
 | POST | `/api/v1/echo` | API key with `echo:write` scope |
 
-The OpenAPI contract is maintained in [`openapi/opeclax.v1.yaml`](openapi/opeclax.v1.yaml).
+The OpenAPI contract is maintained in [`openapi/opeclax.v1.yaml`](openapi/opeclax.v1.yaml). The TypeScript SDK lives in [`sdk/typescript/`](sdk/typescript/); the read-only plugin catalog and starter integration live in [`lib/plugins/registry.ts`](lib/plugins/registry.ts) and [`examples/plugins/`](examples/plugins/).
 
 ## Local development
 
