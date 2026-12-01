@@ -410,6 +410,13 @@ components:
         revokedAt: { type: [string, "null"], format: date-time }
         lastUsedAt: { type: [string, "null"], format: date-time }
         createdAt: { type: string, format: date-time }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            message: { type: string }
   responses:
     BadRequest:
       description: Request validation failed.
@@ -426,10 +433,3 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
-    Error:
-      type: object
-      properties:
-        error:
-          type: object
-          properties:
-            message: { type: string }
