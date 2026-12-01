@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { apiError, audit, getApiKey, getSession, rateLimit, rateLimitRequest, requestId, sameOrigin } from "@/lib/security";
+import { apiError, audit, getApiKey, getSession, rateLimit, rateLimitRequest, recordApiUsage, requestId, sameOrigin } from "@/lib/security";
 import { executeUnifiedAI, gatewayStatus } from "@/lib/ai/remote";
 
 export const runtime = "nodejs";
@@ -31,20 +31,30 @@ export async function POST(request: Request) {
     if (!scopes.includes("ai:execute")) return apiError("The API key does not include ai:execute.", 403);
   }
 
+  const started = Date.now();
+  const id = await requestId();
+  const record = (statusCode: number) => recordApiUsage({
+    userId: session?.id ?? apiKey!.userId,
+    ...(apiKey ? { apiKeyId: apiKey.id } : {}),
+    requestId: id, method: "POST", path: "/api/ai/gateway",
+    statusCode, latencyMs: Date.now() - started
+  });
+
   const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return apiError("Enter a prompt between 3 and 6,000 characters.", 400);
+  if (!parsed.success) {
+    await record(400);
+    return apiError("Enter a prompt between 3 and 6,000 characters.", 400);
+  }
 
   try {
     const limit = apiKey
       ? await rateLimit("ai-key:" + apiKey.id, Math.min(apiKey.rateLimitPerMinute, 5))
       : await rateLimitRequest(request, "opclax-ai-gateway", 5);
-    if (!limit.allowed) return apiError("AI request limit reached. Try again in one minute.", 429);
+    if (!limit.allowed) { await record(429); return apiError("AI request limit reached. Try again in one minute.", 429); }
   } catch {
     return apiError("AI rate limiting is unavailable. Check the isolated Preview D1 binding.", 503);
   }
 
-  const started = Date.now();
-  const id = await requestId();
   try {
     const result = await executeUnifiedAI(parsed.data);
     let telemetryStatus: "recorded" | "degraded" = "recorded";
@@ -52,17 +62,7 @@ export async function POST(request: Request) {
       if (apiKey) {
         await getDb().apiKey.update({ where: { id: apiKey.id }, data: { lastUsedAt: new Date() } });
       }
-      await getDb().apiUsage.create({
-        data: {
-          userId: session?.id ?? apiKey!.userId,
-          ...(apiKey ? { apiKeyId: apiKey.id } : {}),
-          requestId: id,
-          method: "POST",
-          path: "/api/ai/gateway",
-          statusCode: 200,
-          latencyMs: Date.now() - started
-        }
-      });
+      if (!await record(200)) telemetryStatus = "degraded";
       await audit(session?.id ?? apiKey?.userId ?? null, "ai.gateway.executed", "ai_request", id, {
         provider: result.provider,
         task: parsed.data.task,
@@ -79,6 +79,7 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : "The AI request failed.";
     const status = message.includes("disabled") || message.includes("not configured") || message.includes("No remote provider") ? 503
       : message.includes("(429)") ? 429 : message.includes("timed out") ? 504 : 502;
+    await record(status);
     return NextResponse.json({ error: { message, requestId: id } }, {
       status,
       headers: { "X-Request-Id": id }
