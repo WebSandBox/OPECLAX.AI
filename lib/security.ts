@@ -76,6 +76,34 @@ export async function rateLimitRequest(request: Request, scope: string, limit: n
   return rateLimit(`${scope}:${fingerprint}`, limit);
 }
 
+
+export async function recordApiUsage(input: {
+  userId: string;
+  apiKeyId?: string;
+  requestId: string;
+  method: string;
+  path: string;
+  statusCode: number;
+  latencyMs: number;
+}) {
+  try {
+    await getDb().apiUsage.create({
+      data: {
+        userId: input.userId,
+        ...(input.apiKeyId ? { apiKeyId: input.apiKeyId } : {}),
+        requestId: input.requestId,
+        method: input.method,
+        path: input.path,
+        statusCode: input.statusCode,
+        latencyMs: Math.max(0, Math.round(input.latencyMs))
+      }
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function audit(actorId: string | null, action: string, targetType: string, targetId?: string, metadata: Record<string, unknown> = {}) {
   await getDb().auditEvent.create({
     data: { actorId, action, targetType, targetId, metadata: JSON.parse(JSON.stringify(metadata)) }
