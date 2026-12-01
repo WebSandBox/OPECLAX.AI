@@ -14,6 +14,7 @@ const base = baseUrl.replace(/\/$/, "");
 let cookie = "";
 let userId = "";
 let keyId = "";
+let scopedKeyId = "";
 let testsPassed = false;
 
 function assert(condition, message) {
@@ -67,6 +68,13 @@ try {
   record("session after registration");
 
   cookie = "";
+  const badLogin = await expectStatus("/api/auth/login", {
+    method: "POST", useCookie: false,
+    body: { email, password: password + "-incorrect" }
+  }, 401);
+  assert(badLogin.json.error?.message === "Invalid email or password", "Invalid credentials did not return a generic authentication error");
+  record("invalid login", "HTTP 401");
+
   const loggedIn = await expectStatus("/api/auth/login", {
     method: "POST",
     useCookie: false,
@@ -97,6 +105,26 @@ try {
   assert(listedKey && listedKey.revokedAt === null, "Created API key was not listed as active");
   record("API key list after creation");
 
+  const scoped = await expectStatus("/api/keys", {
+    method: "POST",
+    body: { name: "Scope restriction E2E", scopes: ["ai:execute"] }
+  }, 201);
+  const scopedRawKey = scoped.json.apiKey;
+  scopedKeyId = scoped.json.key?.id ?? "";
+  assert(typeof scopedRawKey === "string" && scopedKeyId, "Scoped API key creation failed");
+  const forbiddenScope = await expectStatus("/api/v1/echo", {
+    method: "POST", useCookie: false, bearer: scopedRawKey,
+    body: { message: "must-be-denied-by-scope" }
+  }, 403);
+  assert(forbiddenScope.json.error?.code === "INSUFFICIENT_SCOPE", "API key without echo:write was not rejected");
+  record("least-privilege scope enforcement", "HTTP 403");
+
+  const invalidPayload = await expectStatus("/api/v1/echo", {
+    method: "POST", useCookie: false, bearer: rawKey, body: { message: "" }
+  }, 400);
+  assert(invalidPayload.json.error?.code === "INVALID_ARGUMENT", "Invalid Echo payload was not rejected");
+  record("invalid API payload", "HTTP 400");
+
   const message = `preview-e2e-${randomUUID()}`;
   const echoed = await expectStatus("/api/v1/echo", {
     method: "POST",
@@ -123,6 +151,20 @@ try {
   const revokedKey = afterRevoke.json.keys?.find((item) => item.id === keyId);
   assert(revokedKey?.revokedAt, "Revoked API key was not persisted as revoked");
   record("Revocation persisted");
+
+  const usage = await expectStatus("/api/usage", {}, 200);
+  const breakdown = usage.json.last30Days?.statusBreakdown;
+  assert(breakdown && breakdown.successful >= 1 && breakdown.clientErrors >= 2, "Usage metering did not include successful and rejected authenticated requests");
+  record("usage metering", JSON.stringify(breakdown));
+
+  const audit = await expectStatus("/api/audit?limit=20", {}, 200);
+  assert(Array.isArray(audit.json.events) && audit.json.events.some((event) => event.action === "api_key.created") && audit.json.events.some((event) => event.action === "api_key.revoked"), "Audit API did not expose key lifecycle events");
+  record("developer audit feed");
+
+  await expectStatus("/api/auth/logout", { method: "POST" }, 200);
+  cookie = "";
+  await expectStatus("/api/auth/me", {}, 401);
+  record("logout and session invalidation");
   testsPassed = true;
 } finally {
   const escapedEmail = email.replaceAll("'", "''");
