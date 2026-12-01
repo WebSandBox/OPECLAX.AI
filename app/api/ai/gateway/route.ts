@@ -66,10 +66,14 @@ export async function POST(request: Request) {
     const result = await executeUnifiedAI(parsed.data);
     let telemetryStatus: "recorded" | "degraded" = "recorded";
     try {
-      if (apiKey) {
-        await getDb().apiKey.update({ where: { id: apiKey.id }, data: { lastUsedAt: new Date() } });
-      }
       if (!await record(200)) telemetryStatus = "degraded";
+      if (apiKey) {
+        try {
+          await getDb().apiKey.update({ where: { id: apiKey.id }, data: { lastUsedAt: new Date() } });
+        } catch {
+          telemetryStatus = "degraded";
+        }
+      }
       await audit(session?.id ?? apiKey?.userId ?? null, "ai.gateway.executed", "ai_request", id, {
         provider: result.provider,
         task: parsed.data.task,
