@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isAllowedOrigin } from "../lib/origin";
+import { clientIpFromHeaders, isAllowedOrigin } from "../lib/origin";
 
 test("same-origin requests accept the active Preview host even when APP_ORIGIN is stale", () => {
   assert.equal(
@@ -52,4 +52,21 @@ test("requests without an Origin header remain supported for non-browser clients
 
 test("malformed request URLs fail closed when an Origin header is present", () => {
   assert.equal(isAllowedOrigin("not a URL", "https://app.example.com"), false);
+});
+
+test("Cloudflare's edge IP takes precedence over client-forwarded headers", () => {
+  const headers = new Headers({
+    "cf-connecting-ip": "198.51.100.23",
+    "x-forwarded-for": "203.0.113.77, 192.0.2.8"
+  });
+  assert.equal(clientIpFromHeaders(headers), "198.51.100.23");
+});
+
+test("forwarded IP is used as a fallback outside Cloudflare", () => {
+  const headers = new Headers({ "x-forwarded-for": "203.0.113.77, 192.0.2.8" });
+  assert.equal(clientIpFromHeaders(headers), "203.0.113.77");
+});
+
+test("missing client IP headers use a stable fallback", () => {
+  assert.equal(clientIpFromHeaders(new Headers()), "unknown");
 });
