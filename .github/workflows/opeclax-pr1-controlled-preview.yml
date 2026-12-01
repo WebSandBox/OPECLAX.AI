@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       run_e2e:
-        description: "Run disposable account/API-key E2E tests (writes isolated Preview D1 and cleans up)"
+        description: "Run disposable account/API-key E2E tests (automatic on branch pushes; manual opt-in for dispatch)"
         required: true
         type: boolean
         default: false
@@ -88,7 +88,7 @@ jobs:
           node -e "const fs=require('fs'); const h=JSON.parse(fs.readFileSync('/tmp/health.json','utf8')); if(h.status!=='operational'||h.checks?.database!=='ok'||h.checks?.authConfigured!==true||h.checks?.apiKeyPepperConfigured!==true) { console.error('Preview health readiness failed'); process.exit(1); } console.log('Preview runtime readiness verified');"
 
       - name: Run disposable Preview end-to-end flows
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_e2e == true }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_e2e == true) }}
         shell: bash
         run: |
           set -euo pipefail
