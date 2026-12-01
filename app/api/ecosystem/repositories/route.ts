@@ -92,7 +92,7 @@ async function githubJson<T>(url: string, useReadToken = false): Promise<GithubR
 export async function GET() {
   const repositories = await Promise.all(ecosystemRepositories.map(async (item) => {
     const base = `https://api.github.com/repos/${item.owner}/${item.name}`;
-    const useReadToken = item.access === "private";
+    const useReadToken = "access" in item && item.access === "private";
     const repositoryResult = await githubJson<GithubRepo>(base, useReadToken);
     if (!repositoryResult.data) {
       return {
