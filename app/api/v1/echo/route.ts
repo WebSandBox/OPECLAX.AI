@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: { code: "INVALID_ARGUMENT", message: "message must be between 1 and 2000 characters", requestId: id } }, { status: 400 });
   }
 
-  await getDb().apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } });
   await record(200);
+  try { await getDb().apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } }); } catch { /* Usage recording must not fail the Echo response. */ }
   return NextResponse.json({ data: { echo: parsed.data.message, receivedAt: new Date().toISOString() }, meta: { requestId: id, rateLimit: { limit: key.rateLimitPerMinute, remaining: limit.remaining, resetAt: limit.resetAt } } }, { headers: { "X-Request-Id": id, "X-RateLimit-Limit": String(key.rateLimitPerMinute), "X-RateLimit-Remaining": String(limit.remaining) } });
 }
