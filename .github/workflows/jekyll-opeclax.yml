@@ -10,4 +10,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Explain deployment boundary
-        run: echo "Disabled: OPECLAX.AI uses the Next.js Cloudflare Workers runtime and static root Pages workflow; Jekyll deployment is not a supported production target."
+        run: |
+          echo "Disabled: OPECLAX.AI uses the Next.js Cloudflare Workers runtime and static root Pages workflow; Jekyll deployment is not a supported production target."
