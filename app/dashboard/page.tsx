@@ -17,7 +17,7 @@ export default function Dashboard() {
 
   async function load() {
     const r=await fetch("/api/auth/me"); const j=await r.json();
-    if(!r.ok || !j.user){setUser(null);setMessage("Sign in to manage your developer account.");return;}
+    if(!r.ok || !j.user){setUser(null);setKeys([]);setUsage(null);setAuditEvents([]);setNewKey("");setMessage("Sign in to manage your developer account.");return;}
     setUser(j.user);setMessage("");
     const [k,u,a]=await Promise.all([fetch("/api/keys"),fetch("/api/usage"),fetch("/api/audit?limit=8")]);
     const kj=await k.json();const uj=await u.json();const aj=await a.json();if(k.ok)setKeys(kj.keys);if(u.ok)setUsage(uj);if(a.ok)setAuditEvents(aj.events);
