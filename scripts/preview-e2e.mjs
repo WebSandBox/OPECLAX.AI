@@ -125,6 +125,17 @@ try {
   assert(invalidPayload.json.error?.code === "INVALID_ARGUMENT", "Invalid Echo payload was not rejected");
   record("invalid API payload", "HTTP 400");
 
+  const limitedKey = await expectStatus("/api/keys", {
+    method: "POST",
+    body: { name: "Rate limit E2E", scopes: ["echo:write"], rateLimitPerMinute: 1 }
+  }, 201);
+  const limitedRawKey = limitedKey.json.apiKey;
+  assert(limitedKey.json.key?.rateLimitPerMinute === 1, "Low rate limit was not persisted");
+  await expectStatus("/api/v1/echo", { method: "POST", useCookie: false, bearer: limitedRawKey, body: { message: "first-request" } }, 200);
+  const limitedResponse = await expectStatus("/api/v1/echo", { method: "POST", useCookie: false, bearer: limitedRawKey, body: { message: "second-request" } }, 429);
+  assert(limitedResponse.json.error?.code === "RATE_LIMITED", "Rate limited request did not return RATE_LIMITED");
+  record("API key rate limit", "HTTP 429 after configured one-request quota");
+
   const message = `preview-e2e-${randomUUID()}`;
   const echoed = await expectStatus("/api/v1/echo", {
     method: "POST",
@@ -154,7 +165,7 @@ try {
 
   const usage = await expectStatus("/api/usage", {}, 200);
   const breakdown = usage.json.last30Days?.statusBreakdown;
-  assert(breakdown && breakdown.successful >= 1 && breakdown.clientErrors >= 2, "Usage metering did not include successful and rejected authenticated requests");
+  assert(breakdown && breakdown.successful >= 2 && breakdown.clientErrors >= 2 && breakdown.rateLimited >= 1, "Usage metering did not include successful and rejected authenticated requests");
   record("usage metering", JSON.stringify(breakdown));
 
   const audit = await expectStatus("/api/audit?limit=20", {}, 200);
