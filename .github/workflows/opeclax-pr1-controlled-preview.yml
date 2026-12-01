@@ -82,7 +82,7 @@ jobs:
             echo
             if [ "$path" = "/api/health" ]; then cp /tmp/response.body /tmp/health.json; fi
             if [ "$path" = "/api/ecosystem/repositories" ]; then
-              node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('/tmp/response.body','utf8'));if(d.access!=='read-only'||d.repositories?.length!==12)process.exit(1);console.log('Read-only repository metadata verified:',d.repositories.length)"
+              node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('/tmp/response.body','utf8'));const rows=d.repositories||[];const ok=rows.filter(r=>!r.error&&r.defaultBranch&&r.updatedAt&&r.commit?.sha).length;console.log('GitHub live metadata:',JSON.stringify({authentication:d.authentication,summary:d.summary,successful:ok,total:rows.length}));if(d.access!=='read-only'||rows.length!==12||ok!==12){for(const r of rows.filter(x=>x.error||!x.commit?.sha))console.error(r.owner+'/'+r.name,JSON.stringify({error:r.error,errorMessage:r.errorMessage,metadataError:r.metadataError,rateLimitRemaining:r.rateLimitRemaining,rateLimitReset:r.rateLimitReset}));process.exit(1)}console.log('All 12 repositories returned branch, update timestamp and latest commit metadata.')"
             fi
           done
           node -e "const fs=require('fs'); const h=JSON.parse(fs.readFileSync('/tmp/health.json','utf8')); if(h.status!=='operational'||h.checks?.database!=='ok'||h.checks?.authConfigured!==true||h.checks?.apiKeyPepperConfigured!==true) { console.error('Preview health readiness failed'); process.exit(1); } console.log('Preview runtime readiness verified');"
