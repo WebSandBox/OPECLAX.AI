@@ -32,9 +32,24 @@ async function getJson(path) {
         },
         signal: AbortSignal.timeout(20_000),
       });
-      const body = await response.json().catch(() => null);
-      if (response.ok) return { status: response.status, body };
-      lastError = new Error(`${path} returned HTTP ${response.status}`);
+      const raw = await response.text();
+      let body = null;
+      try {
+        body = raw ? JSON.parse(raw) : null;
+      } catch {
+        body = null;
+      }
+      if (response.ok) {
+        return {
+          status: response.status,
+          body,
+          contentType: response.headers.get("content-type") ?? "unknown",
+          raw: raw.slice(0, 500),
+        };
+      }
+      lastError = new Error(
+        `${path} returned HTTP ${response.status}: ${raw.slice(0, 300)}`,
+      );
     } catch (error) {
       lastError = error;
     }
@@ -45,13 +60,23 @@ async function getJson(path) {
 
 const health = await getJson("/api/health");
 if (health.body?.status !== "operational") {
-  throw new Error(`Preview health is not operational: ${JSON.stringify(health.body)}`);
+  throw new Error(`Preview health is not operational: ${JSON.stringify({
+    status: health.status,
+    contentType: health.contentType,
+    body: health.body,
+    raw: health.raw,
+  })}`);
 }
 
 const registry = await getJson("/api/ecosystem/repositories");
 const rows = registry.body?.repositories;
 if (!Array.isArray(rows)) {
-  throw new Error("Registry response does not contain a repositories array.");
+  throw new Error(`Registry response is not valid JSON with a repositories array: ${JSON.stringify({
+    status: registry.status,
+    contentType: registry.contentType,
+    body: registry.body,
+    raw: registry.raw,
+  })}`);
 }
 
 const byName = new Map(rows.map((row) => [`${row.owner}/${row.name}`, row]));
