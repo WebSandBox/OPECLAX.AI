@@ -9,7 +9,8 @@ const explore = [
   { label: "Documentation", href: "/docs", icon: "▤" },
   { label: "API Reference", href: "/docs/openapi-contract", icon: "</>" },
   { label: "Developer Tools", href: "/tools", icon: "⌘" },
-  { label: "Domain Manager", href: "/domains", icon: "◎" }
+  { label: "Domain Manager", href: "/domains", icon: "◎" },
+  { label: "Ecosystem Repositories", href: "/ecosystem", icon: "⌘" }
 ];
 const community = [
   { label: "Community", href: "/community" },
