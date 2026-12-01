@@ -210,11 +210,14 @@ lib/security.ts            Sessions, API keys, rate limits and audit
 prisma/schema.prisma       SQLite-compatible Prisma data model
 migrations/                Wrangler D1 SQL migrations
 openapi/                   OpenAPI 3.1 contract
+sdk/typescript/            Zero-dependency typed API client
+lib/plugins/               Plugin manifest schema and read-only registry
+examples/plugins/          Reference plugin integrations
 public/                    Static API contract
 services/replitlm/space/   Experimental Gradio ReplitLM Space
 docs/                      Architecture, roadmap and deployment plans
 wiki/                      Project Wiki: development, architecture and operations handbook
-tests/                     Security utility tests
+tests/                     Security, SDK, plugin and provider adapter tests
 wrangler.jsonc             Worker and Preview binding configuration
 wrangler.preview-migrations.jsonc
                            Explicit isolated Preview D1 migration target
