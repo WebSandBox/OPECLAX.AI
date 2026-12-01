@@ -247,6 +247,50 @@ paths:
                       successRate: { type: number }
                       averageLatencyMs: { type: integer }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/audit:
+    get:
+      tags: [Usage]
+      operationId: listDeveloperAuditEvents
+      summary: List audit events for the authenticated developer
+      description: Returns only events attributed to the current developer, newest first, with cursor pagination.
+      security:
+        - SessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: A page of audit events.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        action: { type: string }
+                        targetType: { type: string }
+                        targetId: { type: [string, "null"] }
+                        metadata: { type: object }
+                        createdAt: { type: string, format: date-time }
+                  page:
+                    type: object
+                    properties:
+                      limit: { type: integer }
+                      hasMore: { type: boolean }
+                      nextCursor: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /api/ai/gateway:
     get:
       tags: [AI Gateway]
