@@ -27,6 +27,7 @@ jobs:
       APP_ORIGIN: "https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
       NEXT_TELEMETRY_DISABLED: "1"
       PREVIEW_BASE_URL: "https://opeclax-pr1-c67178a-preview.huynhthuongg2505-f9b.workers.dev"
+      PREVIEW_E2E_EMAIL: "preview-e2e-${{ github.run_id }}-${{ github.run_attempt }}@opeclax.invalid"
 
     steps:
       - name: Checkout reviewed PR branch
@@ -77,3 +78,10 @@ jobs:
             fi
           done
           node -e "const fs=require('fs'); const h=JSON.parse(fs.readFileSync('/tmp/health.json','utf8')); if(h.status!=='operational'||h.checks?.database!=='ok'||h.checks?.authConfigured!==true||h.checks?.apiKeyPepperConfigured!==true) { console.error('Preview health readiness failed'); process.exit(1); } console.log('Preview runtime readiness verified');"
+
+      - name: Run disposable Preview end-to-end flows
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PREVIEW_E2E_PASSWORD="$(openssl rand -hex 24)"
+          node scripts/preview-e2e.mjs
