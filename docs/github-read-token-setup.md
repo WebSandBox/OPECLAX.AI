@@ -52,7 +52,7 @@ The registry code changes are on the PR branch. The existing Worker is not autom
 
 1. Create or select a Cloudflare API token scoped to the Cloudflare account containing the isolated Preview Worker. Grant only the permissions required to upload/update Worker scripts and read the bound D1 metadata; do not grant DNS, Production routing, account administration or unrelated product permissions.
 2. In GitHub open **WebSandBox/OPECLAX.AI → Settings → Secrets and variables → Actions → New repository secret**.
-3. Set the name to `CLOUDFLARE_API_TOKEN` and paste the token directly into GitHub's secret field. Never paste it into chat, source files or workflow logs.
+3. Set the name to `OPECLAX_CF_PREVIEW_DEPLOY_TOKEN` and paste the token directly into GitHub's secret field. This is a separate secret; the existing `CLOUDFLARE_API_TOKEN` remains untouched. Never paste the token into chat, source files or workflow logs.
 4. Open **Actions → Deploy isolated OPECLAX Preview Worker → Run workflow** and select `chore/zscaler-nonblocking-release-policy`.
 5. Confirm the workflow's preflight reports the exact Worker `opeclax-pr1-c67178a-preview` and D1 `opeclax-pr1-c67178a-preview`. The workflow uses `npm run cf:deploy:preview`; it does not run migrations.
 6. After deployment completes, run **Actions → Preview Runtime Registry Verification → Run workflow** on the same branch.
