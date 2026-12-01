@@ -246,6 +246,13 @@ paths:
                       requests: { type: integer }
                       successRate: { type: number }
                       averageLatencyMs: { type: integer }
+                      statusBreakdown:
+                        type: object
+                        properties:
+                          successful: { type: integer, description: HTTP 2xx responses }
+                          clientErrors: { type: integer, description: HTTP 4xx responses }
+                          rateLimited: { type: integer, description: HTTP 429 responses; included in clientErrors }
+                          serverErrors: { type: integer, description: HTTP 5xx responses }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/audit:
     get:
