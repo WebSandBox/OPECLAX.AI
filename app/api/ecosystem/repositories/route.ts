@@ -58,7 +58,7 @@ async function githubJson<T>(url: string, useReadToken = false): Promise<GithubR
       }
       const error = response.status === 403 && rateLimitRemaining === "0"
         ? "rate_limited"
-        : response.status === 403 && /forbids access via a personal access tokens? \\(classic\\)/i.test(message)
+        : response.status === 403 && /forbids access via a personal access tokens? \(classic\)/i.test(message)
           ? "organization_policy_denied"
           : response.status === 403
             ? "forbidden"
