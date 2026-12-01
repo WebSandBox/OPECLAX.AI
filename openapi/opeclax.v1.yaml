@@ -470,6 +470,7 @@ paths:
           headers:
             Retry-After: { schema: { type: integer } }
             X-RateLimit-Remaining: { schema: { type: integer } }
+        "503": { description: Rate limiter unavailable; request was not executed. }
 components:
   securitySchemes:
     BearerApiKey:
