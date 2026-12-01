@@ -14,7 +14,7 @@ const explore = [
 const community = [
   { label: "Community", href: "/community" },
   { label: "Support", href: "/support" },
-  { label: "GitHub", href: "https://github.com/zskbot/OPECLAX.AI", external: true }
+  { label: "GitHub", href: "https://github.com/WebSandBox/OPECLAX.AI", external: true }
 ];
 
 export default function HomeNavigation() {
@@ -64,7 +64,7 @@ export default function HomeNavigation() {
           <Link href="/community">Community</Link>
           <Link href="/dashboard">Dashboard</Link>
           <Link href="/support">Support</Link>
-          <a href="https://github.com/zskbot/OPECLAX.AI" target="_blank" rel="noreferrer">GitHub ↗</a>
+          <a href="https://github.com/WebSandBox/OPECLAX.AI" target="_blank" rel="noreferrer">GitHub ↗</a>
         </nav>
         <Link className="topbar-cta home-desktop-cta" href="/dashboard">Open console <span>↗</span></Link>
         <button ref={triggerRef} className="home-menu-trigger" type="button" aria-label="Open navigation menu" aria-expanded={open} aria-controls="okk-mobile-menu" onClick={() => setOpen(true)}>
