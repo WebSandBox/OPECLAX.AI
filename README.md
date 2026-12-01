@@ -10,6 +10,7 @@
   <a href="https://github.com/WebSandBox/OPECLAX.AI">GitHub repository</a> ·
   <a href="openapi/opeclax.v1.yaml">OpenAPI 3.1</a> ·
   <a href="wiki/README.md">Project Wiki</a> ·
+  <a href="docs/ecosystem-repository-registry.md">Ecosystem Registry</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="SECURITY.md">Security</a>
 </p>
