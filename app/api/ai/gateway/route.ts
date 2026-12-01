@@ -19,11 +19,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!await sameOrigin(request)) return apiError("Cross-origin request rejected.", 403);
-
   const session = await getSession();
   const apiKey = session ? null : await getApiKey(request);
   if (!session && !apiKey) return apiError("Sign in or provide an API key with ai:execute scope.", 401);
+
+  // Browser session requests require same-origin protection (CSRF).
+  // Bearer API-key requests are server-to-server and must not depend on an Origin header.
+  if (session && !await sameOrigin(request)) return apiError("Cross-origin request rejected.", 403);
   if (apiKey) {
     const scopes = Array.isArray(apiKey.scopes) ? apiKey.scopes : [];
     if (!scopes.includes("ai:execute")) return apiError("The API key does not include ai:execute.", 403);
