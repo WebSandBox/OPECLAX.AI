@@ -8,7 +8,8 @@ export const runtime = "nodejs";
 const schema = z.object({
   name: z.string().trim().min(1).max(80),
   scopes: z.array(z.enum(API_KEY_SCOPES)).min(1).max(API_KEY_SCOPES.length).default(["echo:write"])
-    .refine((scopes) => new Set(scopes).size === scopes.length, "Scopes must be unique")
+    .refine((scopes) => new Set(scopes).size === scopes.length, "Scopes must be unique"),
+  rateLimitPerMinute: z.number().int().min(1).max(60).default(60)
 });
 
 export async function GET() {
@@ -36,7 +37,8 @@ export async function POST(request: Request) {
       name: parsed.data.name,
       prefix: generated.prefix,
       keyHash: hashApiKey(generated.raw),
-      scopes: parsed.data.scopes
+      scopes: parsed.data.scopes,
+      rateLimitPerMinute: parsed.data.rateLimitPerMinute
     }
   });
   await audit(session.id, "api_key.created", "api_key", key.id, { prefix: key.prefix, scopes: parsed.data.scopes });
