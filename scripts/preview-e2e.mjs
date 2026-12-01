@@ -15,6 +15,7 @@ let cookie = "";
 let userId = "";
 let keyId = "";
 let scopedKeyId = "";
+let limitedKeyId = "";
 let testsPassed = false;
 
 function assert(condition, message) {
@@ -143,7 +144,8 @@ try {
     body: { name: "Rate limit E2E", scopes: ["echo:write"], rateLimitPerMinute: 1 }
   }, 201);
   const limitedRawKey = limitedKey.json.apiKey;
-  assert(limitedKey.json.key?.rateLimitPerMinute === 1, "Low rate limit was not persisted");
+  limitedKeyId = limitedKey.json.key?.id ?? "";
+  assert(limitedKeyId && limitedKey.json.key?.rateLimitPerMinute === 1, "Low rate limit was not persisted");
   await expectStatus("/api/v1/echo", { method: "POST", useCookie: false, bearer: limitedRawKey, body: { message: "first-request" } }, 200);
   const limitedResponse = await expectStatus("/api/v1/echo", { method: "POST", useCookie: false, bearer: limitedRawKey, body: { message: "second-request" } }, 429);
   assert(limitedResponse.json.error?.code === "RATE_LIMITED", "Rate limited request did not return RATE_LIMITED");
@@ -179,6 +181,8 @@ try {
   const usage = await expectStatus("/api/usage", {}, 200);
   const breakdown = usage.json.last30Days?.statusBreakdown;
   assert(breakdown && breakdown.successful >= 2 && breakdown.clientErrors >= 2 && breakdown.rateLimited >= 1 && (!providerFailureRecorded || breakdown.serverErrors >= 1), "Usage metering did not include successful and rejected authenticated requests");
+  const meteredRequests = breakdown.successful + breakdown.clientErrors + breakdown.rateLimited + breakdown.serverErrors;
+  assert(meteredRequests === usage.json.last30Days.requests, "Usage status categories must be mutually exclusive and reconcile with total metered requests");
   record("usage metering", JSON.stringify(breakdown));
 
   const audit = await expectStatus("/api/audit?limit=20", {}, 200);
