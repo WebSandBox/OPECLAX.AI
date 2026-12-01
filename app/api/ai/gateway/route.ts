@@ -51,18 +51,18 @@ export async function POST(request: Request) {
     try {
       if (apiKey) {
         await getDb().apiKey.update({ where: { id: apiKey.id }, data: { lastUsedAt: new Date() } });
-        await getDb().apiUsage.create({
-          data: {
-            userId: apiKey.userId,
-            apiKeyId: apiKey.id,
-            requestId: id,
-            method: "POST",
-            path: "/api/ai/gateway",
-            statusCode: 200,
-            latencyMs: Date.now() - started
-          }
-        });
       }
+      await getDb().apiUsage.create({
+        data: {
+          userId: session?.id ?? apiKey!.userId,
+          ...(apiKey ? { apiKeyId: apiKey.id } : {}),
+          requestId: id,
+          method: "POST",
+          path: "/api/ai/gateway",
+          statusCode: 200,
+          latencyMs: Date.now() - started
+        }
+      });
       await audit(session?.id ?? apiKey?.userId ?? null, "ai.gateway.executed", "ai_request", id, {
         provider: result.provider,
         task: parsed.data.task,
