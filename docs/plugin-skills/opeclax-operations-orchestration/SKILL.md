@@ -56,9 +56,11 @@ Required gates include repository/diff review, dependency integrity, Prisma vali
 
 - The Preview application reads the encrypted Worker secret named `GITHUB_READ_TOKEN`.
 - Configure it only in the exact isolated Preview Worker through the provider's encrypted secret interface.
-- Prefer a fine-grained token restricted to only the required repositories and minimum read permissions: Metadata, Contents, and Actions only when workflow metadata is required.
+- Prefer a fine-grained token restricted to only the required private repository and minimum read permissions. Public repositories are queried without credentials; the Worker sends `GITHUB_READ_TOKEN` only for repository entries explicitly marked `access: "private"`.
+- For the current private repository (`OCodejs/eve-chat-template`), use a fine-grained token owned by `OCodejs`, restricted to that repository, with Metadata: read, Contents: read and Actions: read. Obtain organization approval if the token is pending.
+- If GitHub returns `forbidden` with an organization policy message about classic PAT lifetime greater than 366 days, classify it as `organization_policy_denied`, not rate-limited or missing. Do not retry the same token; replace it with a compliant fine-grained token.
 - A secret-name listing proves presence, not token validity or effective repository access.
-- Never retrieve, inspect or display the token value. Do not rotate or replace it without explicit authorization.
+- Never retrieve, inspect or display the token value. Do not rotate or replace it without explicit authorization. See `docs/github-read-token-setup.md` for the safe replacement procedure.
 - Verify runtime authentication mode and per-repository metadata after configuration. Report private, rate-limited and missing records distinctly.
 
 ## Evidence report template
