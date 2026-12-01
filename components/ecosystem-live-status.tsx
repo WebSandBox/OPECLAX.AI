@@ -7,14 +7,18 @@ type RepositoryLive = {
   name: string;
   url: string;
   error?: string | null;
+  errorMessage?: string | null;
+  rateLimitRemaining?: string | null;
   defaultBranch: string | null;
   updatedAt: string | null;
   archived?: boolean;
   commit: null | { sha: string; url: string; message: string; committedAt: string | null; author: string | null };
   workflow: null | { name: string; status: string; conclusion: string | null; url: string; updatedAt: string | null };
   metadataError?: string | null;
+  metadataErrorMessage?: string | null;
+  workflowError?: string | null;
 };
-type RegistryResponse = { fetchedAt: string; access: "read-only"; repositories: RepositoryLive[] };
+type RegistryResponse = { fetchedAt: string; access: "read-only"; authentication?: string; summary?: { total: number; successful: number; failed: number }; repositories: RepositoryLive[] };
 
 function formatDate(value: string | null) {
   if (!value) return "—";
@@ -23,6 +27,7 @@ function formatDate(value: string | null) {
 }
 function workflowLabel(item: RepositoryLive) {
   if (item.error === "rate_limited" || item.metadataError === "rate_limited") return "RATE LIMITED";
+  if (item.error === "forbidden" || item.metadataError === "forbidden") return "FORBIDDEN";
   if (item.error) return "UNAVAILABLE";
   if (!item.workflow) return "NO RUN FOUND";
   if (item.workflow.status !== "completed") return item.workflow.status.replaceAll("_", " ").toUpperCase();
@@ -69,12 +74,12 @@ export default function EcosystemLiveStatus() {
     {loading && <p className="ecosystem-live-message">Loading GitHub repository metadata…</p>}
     {error && <p className="ecosystem-live-message is-error" role="alert">{error}</p>}
     {data && <>
-      <div className="ecosystem-live-meta"><span>{data.repositories.length} REPOSITORIES</span><span>READ-ONLY ACCESS</span><span>UPDATED {formatDate(data.fetchedAt)}</span></div>
+      <div className="ecosystem-live-meta"><span>{data.repositories.length} REPOSITORIES</span><span>READ-ONLY ACCESS · {data.authentication === "read-only-token" ? "TOKEN AUTH" : "ANONYMOUS"}</span><span>{data.summary?.successful ?? 0}/{data.summary?.total ?? data.repositories.length} METADATA OK</span><span>UPDATED {formatDate(data.fetchedAt)}</span></div>
       <div className="ecosystem-live-list">
         {data.repositories.map(item => <article className="ecosystem-live-row" key={item.url}>
           <div className="ecosystem-live-repo"><a href={item.url} target="_blank" rel="noreferrer">{item.owner}/{item.name} ↗</a><small>{item.archived ? "ARCHIVED" : "PUBLIC REPOSITORY"}</small></div>
           <div className="ecosystem-live-field"><small>DEFAULT BRANCH</small><strong>{item.defaultBranch ?? "—"}</strong></div>
-          <div className="ecosystem-live-field ecosystem-live-commit"><small>LATEST COMMIT</small>{item.commit ? <><a href={item.commit.url} target="_blank" rel="noreferrer" title={item.commit.message}>{item.commit.sha.slice(0, 7)} · {item.commit.message || "Commit"}</a><span>{formatDate(item.commit.committedAt)}{item.commit.author ? ` · ${item.commit.author}` : ""}</span></> : <strong>{item.error ?? item.metadataError ?? "Unavailable"}</strong>}</div>
+          <div className="ecosystem-live-field ecosystem-live-commit"><small>LATEST COMMIT</small>{item.commit ? <><a href={item.commit.url} target="_blank" rel="noreferrer" title={item.commit.message}>{item.commit.sha.slice(0, 7)} · {item.commit.message || "Commit"}</a><span>{formatDate(item.commit.committedAt)}{item.commit.author ? ` · ${item.commit.author}` : ""}</span></> : <strong title={item.errorMessage ?? item.metadataErrorMessage ?? undefined}>{item.error ?? item.metadataError ?? "Unavailable"}{item.errorMessage ? ` · ${item.errorMessage}` : item.metadataErrorMessage ? ` · ${item.metadataErrorMessage}` : ""}</strong>}</div>
           <div className="ecosystem-live-field"><small>CI / ACTIONS</small>{item.workflow ? <a className={`ecosystem-live-state ${workflowClass(item)}`} href={item.workflow.url} target="_blank" rel="noreferrer">{workflowLabel(item)}</a> : <strong className="ecosystem-live-state is-neutral">{workflowLabel(item)}</strong>}</div>
           <div className="ecosystem-live-field"><small>REPOSITORY UPDATED</small><strong>{formatDate(item.updatedAt)}</strong></div>
         </article>)}
