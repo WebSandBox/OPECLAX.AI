@@ -172,6 +172,8 @@ Required encrypted Worker secrets:
 
 Never commit secrets, `.dev.vars`, API tokens or credentials. Add secrets only through the provider's encrypted secret interface.
 
+The GitHub ecosystem registry also supports an optional read-only Worker secret, `GITHUB_READ_TOKEN`. It is required for complete authenticated metadata across the registry and for reading its private repository entry, `OCodejs/eve-chat-template`. Without it, unauthenticated GitHub API requests can be rate-limited and GitHub may return 404 for private repositories; an unauthenticated 404 is not proof that a repository was deleted. Use a least-privilege credential with read-only repository Metadata and Contents access, plus Actions read access when workflow status metadata is required. Store it only as an encrypted secret on the isolated Preview Worker (`opeclax-pr1-c67178a-preview`) through Cloudflare Dashboard → Workers & Pages → Worker → Settings → Variables and Secrets. Do not put it in Wrangler vars, client code, logs or chat. This secret is optional for core login and API-key functionality and must not be added to Production as part of Preview verification.
+
 ## Terminal security boundary
 
 The `/terminal` page is an educational browser-side simulator. It accepts a small allowlist of sample commands and does not forward command text to a server. It does not spawn processes, run npm scripts, access device files, read repository contents or modify GitHub.
