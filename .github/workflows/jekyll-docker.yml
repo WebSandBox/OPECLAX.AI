@@ -10,4 +10,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Explain why Jekyll is disabled
-        run: echo "Disabled: repository documentation includes GitHub Docs Liquid tags such as data and ifversion and is not a standalone Jekyll site."
+        run: |
+          echo "Disabled: repository documentation includes GitHub Docs Liquid tags such as data and ifversion and is not a standalone Jekyll site."
