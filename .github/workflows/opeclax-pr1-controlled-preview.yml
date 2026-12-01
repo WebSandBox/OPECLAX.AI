@@ -67,6 +67,7 @@ jobs:
           fi
 
       - name: Guard, build and deploy isolated Preview
+        id: deploy
         run: npm run cf:deploy:preview
 
       - name: Verify Preview HTTP and runtime
@@ -88,7 +89,7 @@ jobs:
           node -e "const fs=require('fs'); const h=JSON.parse(fs.readFileSync('/tmp/health.json','utf8')); if(h.status!=='operational'||h.checks?.database!=='ok'||h.checks?.authConfigured!==true||h.checks?.apiKeyPepperConfigured!==true) { console.error('Preview health readiness failed'); process.exit(1); } console.log('Preview runtime readiness verified');"
 
       - name: Run disposable Preview end-to-end flows
-        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_e2e == true) }}
+        if: ${{ always() && steps.deploy.outcome == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.run_e2e == true)) }}
         shell: bash
         run: |
           set -euo pipefail
