@@ -3,12 +3,12 @@ import { z } from "zod";
 export const PluginManifestSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   name: z.string().min(2).max(80),
-  version: z.string().regex(/^\\d+\\.\\d+\\.\\d+(?:-[a-z0-9.-]+)?$/),
+  version: z.string().min(5).max(40),
   description: z.string().min(10).max(500),
   kind: z.enum(["example", "integration"]),
   status: z.enum(["preview", "stable", "deprecated"]),
   requiredScopes: z.array(z.enum(["echo:write", "ai:execute"])).default([]),
-  sourcePath: z.string().regex(/^examples\\/plugins\\/[a-z0-9-]+$/),
+  sourcePath: z.string().startsWith("examples/plugins/"),
   homepage: z.string().url().optional()
 });
 
