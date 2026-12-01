@@ -23,7 +23,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: { code: "INSUFFICIENT_SCOPE", message: "The API key does not include echo:write", requestId: id } }, { status: 403 });
   }
 
-  const limit = await rateLimit(`key:${key.id}`, key.rateLimitPerMinute);
+  let limit: Awaited<ReturnType<typeof rateLimit>>;
+  try {
+    limit = await rateLimit(`key:${key.id}`, key.rateLimitPerMinute);
+  } catch {
+    await record(503);
+    return NextResponse.json({ error: { code: "RATE_LIMITER_UNAVAILABLE", message: "Rate limiting is temporarily unavailable", requestId: id } }, { status: 503, headers: { "X-Request-Id": id } });
+  }
   if (!limit.allowed) {
     await record(429);
     return NextResponse.json({ error: { code: "RATE_LIMITED", message: "Per-minute API limit exceeded", requestId: id, resetAt: limit.resetAt } }, { status: 429, headers: { "Retry-After": "60", "X-RateLimit-Remaining": "0", "X-Request-Id": id } });
