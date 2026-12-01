@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      OPECLAX_CF_PREVIEW_DEPLOY_TOKEN: ${{ secrets.OPECLAX_CF_PREVIEW_DEPLOY_TOKEN }}
     steps:
       - name: Checkout approved Preview branch
         uses: actions/checkout@v4
@@ -29,8 +29,8 @@ jobs:
 
       - name: Require Cloudflare deploy credential
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::Missing repository Actions secret CLOUDFLARE_API_TOKEN. Add it through GitHub Settings; never paste it into chat or source."
+          if [ -z "$OPECLAX_CF_PREVIEW_DEPLOY_TOKEN" ]; then
+            echo "::error::Missing repository Actions secret OPECLAX_CF_PREVIEW_DEPLOY_TOKEN. Add it through GitHub Settings; never paste it into chat or source."
             exit 1
           fi
 
