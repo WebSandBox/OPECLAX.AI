@@ -58,3 +58,7 @@ A successful build is not proof of deployment; deployment is not proof of HTTP h
 ## Final release decision
 
 Release readiness is determined only by required gates. Zscaler scan state is reported separately and cannot change the required-gate result. If all required gates pass while Zscaler is skipped or fails, the release candidate may still be marked ready, with the Zscaler result and any findings disclosed as an advisory.
+
+## Operations orchestration skill source
+
+The draft orchestration skill for the private Plugin Creator package is maintained at [`docs/plugin-skills/opeclax-operations-orchestration/SKILL.md`](plugin-skills/opeclax-operations-orchestration/SKILL.md). It defines execution order, registry credential hygiene, evidence states and the non-blocking Zscaler policy.
