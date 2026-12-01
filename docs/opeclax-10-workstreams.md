@@ -52,6 +52,12 @@ A release candidate must have all of the following evidence attached to the same
 - Chromium and Safari iOS browser checks recorded separately from mock CI.
 - Active `main` protection requiring PR review and required status checks.
 
+## Optional security signals
+
+Zscaler IaC Security Scan is **OPTIONAL / NON-BLOCKING**. Missing Zscaler credentials, scanner outages, rate limits or scan-job failures must be recorded as `SKIPPED` or `ADVISORY-FAILED`; they do not fail the shared release gate. When available, retain the scan result and disclose findings for review rather than suppressing them. Release readiness is determined by the required gates above, not by Zscaler availability.
+
+The canonical release decision matrix and evidence fields are maintained in [`docs/release-checklist.md`](release-checklist.md).
+
 ## Evidence ledger
 
 | Evidence | Current state | Notes |
