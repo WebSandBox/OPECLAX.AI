@@ -18,7 +18,7 @@ export type CreateApiKeyInput = { name: string; scopes: Array<"echo:write" | "ai
 export type PluginManifest = { id: string; name: string; version: string; description: string; kind: "example" | "integration"; status: "preview" | "stable" | "deprecated"; requiredScopes: string[]; sourcePath: string; homepage?: string };
 export class OpeclaxClient {
   private readonly baseUrl: string; private readonly apiKey?: string; private readonly fetcher: typeof fetch; private readonly headers: HeadersInit;
-  constructor(options: OpeclaxClientOptions) { this.baseUrl = options.baseUrl.replace(/\\/+$/, ""); this.apiKey = options.apiKey; this.fetcher = options.fetch ?? fetch; this.headers = options.headers ?? {}; }
+  constructor(options: OpeclaxClientOptions) { this.baseUrl = options.baseUrl.replace(/\/+$/, ""); this.apiKey = options.apiKey; this.fetcher = options.fetch ?? fetch; this.headers = options.headers ?? {}; }
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(this.headers); new Headers(init.headers).forEach((value, key) => headers.set(key, value));
     headers.set("accept", "application/json"); if (this.apiKey) headers.set("authorization", "Bearer " + this.apiKey);
