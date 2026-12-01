@@ -16,6 +16,7 @@ tags:
   - name: Usage
   - name: AI Gateway
   - name: Documentation
+  - name: Plugins
 security: []
 paths:
   /api/plugins:
