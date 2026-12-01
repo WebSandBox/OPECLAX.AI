@@ -112,7 +112,13 @@ jobs:
             unexpectedRepositories: unexpected,
             classifications: classified
           };
-          console.log("REGISTRY_EVIDENCE=" + JSON.stringify(summary));
+          const denied = rows.filter((row) => row.error).map((row) => ({
+            repository: `${row.owner}/${row.name}`,
+            category: row.error,
+            message: String(row.errorMessage ?? "").replace(/[A-Za-z0-9_=-]{32,}/g, "[redacted]").slice(0, 180),
+            rateLimitRemaining: row.rateLimitRemaining
+          }));
+          console.log("REGISTRY_EVIDENCE=" + JSON.stringify({ ...summary, denied }));
 
           if (summary.authentication !== "read-only-token") {
             throw new Error("Preview registry did not confirm read-only-token authentication.");
