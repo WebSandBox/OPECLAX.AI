@@ -116,7 +116,7 @@ function extractClaudeText(payload: unknown): string {
   if (!payload || typeof payload !== "object") return "";
   const value = payload as { content?: Array<{ type?: string; text?: string }> };
   return (value.content ?? []).filter((part) => part.type === "text")
-    .map((part) => part.text ?? "").join("\\n").trim();
+    .map((part) => part.text ?? "").join("\n").trim();
 }
 
 const PROVIDER_ADAPTERS: Record<GatewayProvider, ProviderAdapter> = {
