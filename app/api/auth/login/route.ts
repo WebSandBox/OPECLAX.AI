@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { compare } from "bcryptjs";
 import { getDb } from "@/lib/db";
-import { apiError, createSession, rateLimitRequest, sameOrigin } from "@/lib/security";
+import { apiError, audit, createSession, rateLimitRequest, sameOrigin } from "@/lib/security";
 
 export const runtime = "nodejs";
 const schema = z.object({ email: z.string().email().max(254), password: z.string().min(1).max(128) });
@@ -16,5 +16,6 @@ export async function POST(request: Request) {
   const user = await getDb().user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
   if (!user || !await compare(parsed.data.password, user.passwordHash)) return apiError("Invalid email or password", 401);
   await createSession(user);
+  await audit(user.id, "account.signed_in", "user", user.id);
   return NextResponse.json({ user: { id: user.id, email: user.email, name: user.name, role: user.role } });
 }
