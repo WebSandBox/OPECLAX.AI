@@ -72,6 +72,7 @@ jobs:
           const classified = {
             ok: [],
             private_access_denied_or_hidden: [],
+            organization_policy_denied: [],
             rate_limited: [],
             forbidden: [],
             missing_public: [],
@@ -89,6 +90,8 @@ jobs:
               classified.ok.push(name);
             } else if (row.error === "rate_limited") {
               classified.rate_limited.push(name);
+            } else if (row.error === "organization_policy_denied") {
+              classified.organization_policy_denied.push(name);
             } else if (row.error === "forbidden") {
               classified.forbidden.push(name);
             } else if (row.error === "not_found" && expectedPrivate.has(name)) {
@@ -126,7 +129,7 @@ jobs:
           if (rows.length !== expected.length || expected.some((name) => !byName.has(name))) {
             throw new Error("Registry does not contain exactly the 12 configured repositories.");
           }
-          if (classified.rate_limited.length || classified.forbidden.length ||
+          if (classified.rate_limited.length || classified.organization_policy_denied.length || classified.forbidden.length ||
               classified.missing_public.length || classified.absent_from_registry.length ||
               classified.other_errors.length || classified.private_access_denied_or_hidden.length ||
               unexpected.length || classified.ok.length !== expected.length) {
