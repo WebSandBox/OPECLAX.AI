@@ -25,4 +25,5 @@ test("plugin manifests reject unsafe IDs and unsupported capabilities", () => {
   assert.equal(PluginManifestSchema.safeParse(base).success, true);
   assert.equal(PluginManifestSchema.safeParse({ ...base, id: "../unsafe" }).success, false);
   assert.equal(PluginManifestSchema.safeParse({ ...base, requiredScopes: ["admin:*"] }).success, false);
+  assert.equal(PluginManifestSchema.safeParse({ ...base, sourcePath: "examples/plugins/../../secrets" }).success, false);
 });
