@@ -7,12 +7,13 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: { message: "Authentication required" } }, { status: 401 });
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const where = { userId: session.id, occurredAt: { gte: since } };
+  const now = new Date();
   const [totalRequests, requests30d, successful30d, latency, activeKeys] = await Promise.all([
     getDb().apiUsage.count({ where: { userId: session.id } }),
     getDb().apiUsage.count({ where }),
     getDb().apiUsage.count({ where: { ...where, statusCode: { lt: 400 } } }),
     getDb().apiUsage.aggregate({ where, _avg: { latencyMs: true } }),
-    getDb().apiKey.count({ where: { userId: session.id, revokedAt: null } })
+    getDb().apiKey.count({ where: { userId: session.id, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } })
   ]);
   return NextResponse.json({
     totalRequests,
