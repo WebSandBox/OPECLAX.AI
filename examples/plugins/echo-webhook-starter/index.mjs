@@ -1,4 +1,4 @@
-const baseUrl = (process.env.OPECLAX_API_URL ?? "").replace(/\\/+$/, "");
+const baseUrl = (process.env.OPECLAX_API_URL ?? "").replace(/\/+$/, "");
 const apiKey = process.env.OPECLAX_API_KEY;
 const message = process.argv.slice(2).join(" ").trim();
 
