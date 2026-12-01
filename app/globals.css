@@ -710,3 +710,22 @@ input,textarea,select{
 .scope-picker legend{padding:0 5px;color:#929b9e;font:10px var(--mono);letter-spacing:.12em}
 .scope-picker label{display:inline-flex;align-items:center;gap:7px;color:var(--text);font:11px/1.6 var(--mono)}
 .scope-picker input{accent-color:#72caff;width:14px;height:14px}
+
+
+.ecosystem-live-intro,.ecosystem-live-message,.ecosystem-live-footnote{color:var(--muted);font-size:12px}
+.ecosystem-live-meta{display:flex;gap:18px;flex-wrap:wrap;margin:18px 0;color:#777;font:9px var(--mono);letter-spacing:.08em}
+.ecosystem-live-list{border:1px solid var(--line)}
+.ecosystem-live-row{display:grid;grid-template-columns:1.2fr .7fr 1.8fr .8fr 1fr;gap:18px;padding:16px;border-bottom:1px solid var(--line);background:#0b0b0b;align-items:center}
+.ecosystem-live-row:last-child{border-bottom:0}
+.ecosystem-live-field,.ecosystem-live-repo{min-width:0;display:grid;gap:5px}
+.ecosystem-live-field small,.ecosystem-live-repo small{font:9px var(--mono);color:#777;letter-spacing:.06em}
+.ecosystem-live-field strong,.ecosystem-live-repo a,.ecosystem-live-field a{font-size:11px;overflow-wrap:anywhere}
+.ecosystem-live-repo a,.ecosystem-live-commit a{color:var(--text)}
+.ecosystem-live-commit a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ecosystem-live-commit span{font-size:10px;color:var(--muted)}
+.ecosystem-live-state{font:10px var(--mono)!important;letter-spacing:.03em}
+.ecosystem-live-state.is-success{color:#a8e67b}
+.ecosystem-live-state.is-failure,.ecosystem-live-message.is-error{color:#ff9999}
+.ecosystem-live-state.is-running{color:#f0ce77}
+.ecosystem-live-state.is-neutral{color:#999}
+@media(max-width:800px){.ecosystem-live-row{grid-template-columns:1fr 1fr;gap:12px}.ecosystem-live-commit{grid-column:1/-1}.ecosystem-live-meta{gap:10px}.ecosystem-live-row{padding:13px}}
