@@ -1,27 +1,356 @@
 openapi: 3.1.0
 info:
   title: OPECLAX.AI Developer API
-  version: 1.0.0
-  description: Initial authenticated sandbox contract for the OPECLAX.AI developer platform.
+  version: 1.1.0
+  description: >
+    API contract for the implemented OPECLAX.AI developer platform.
+    Session-authenticated browser operations and bearer API-key operations
+    are documented separately. Raw API keys are returned only at creation.
 servers:
   - url: https://YOUR-APP-HOST
-    description: Configure this value for your deployed environment.
-security:
-  - BearerApiKey: []
+    description: Replace with the verified host for the target environment.
+tags:
+  - name: Platform
+  - name: Identity
+  - name: API Keys
+  - name: Usage
+  - name: AI Gateway
+  - name: Documentation
+security: []
 paths:
   /api/health:
     get:
-      security: []
+      tags: [Platform]
+      operationId: getHealth
       summary: Platform health
       responses:
         "200":
           description: Required dependencies are ready.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service: { type: string, const: opeclax-ai-platform }
+                  status: { type: string, const: operational }
+                  checks:
+                    type: object
+                    properties:
+                      database: { type: string, enum: [ok, unavailable] }
+                      authConfigured: { type: boolean }
+                      apiKeyPepperConfigured: { type: boolean }
+                      aiGatewayEnabled: { type: boolean }
+                      aiProvidersConfigured:
+                        type: array
+                        items: { type: string }
         "503":
-          description: A required dependency is unavailable.
+          description: One or more required dependencies are unavailable.
+  /api/auth/register:
+    post:
+      tags: [Identity]
+      operationId: registerDeveloper
+      summary: Create a developer account
+      description: Requires a same-origin request. Passwords must contain 12–128 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 12, maxLength: 128 }
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        "201":
+          description: Account created and session cookie issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: An account with this email already exists. }
+        "429": { description: Registration rate limit exceeded. }
+  /api/auth/login:
+    post:
+      tags: [Identity]
+      operationId: loginDeveloper
+      summary: Authenticate a developer
+      description: Requires a same-origin request. Sets the signed HTTP-only session cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Authenticated; session cookie issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { description: Invalid email or password. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { description: Login rate limit exceeded. }
+  /api/auth/logout:
+    post:
+      tags: [Identity]
+      operationId: logoutDeveloper
+      summary: End the current session
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Session cookie cleared.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/auth/me:
+    get:
+      tags: [Identity]
+      operationId: getCurrentDeveloper
+      summary: Get the current developer account
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Current account.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    oneOf:
+                      - $ref: "#/components/schemas/User"
+                      - type: "null"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/keys:
+    get:
+      tags: [API Keys]
+      operationId: listApiKeys
+      summary: List API keys owned by the current developer
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: API keys; raw key material is never returned by this operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  keys:
+                    type: array
+                    items: { $ref: "#/components/schemas/ApiKey" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [API Keys]
+      operationId: createApiKey
+      summary: Create a scoped API key
+      description: Requires a same-origin session. The raw key is returned once and cannot be retrieved later.
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                scopes:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items:
+                    type: string
+                    enum: [echo:write, ai:execute]
+      responses:
+        "201":
+          description: Key created. Copy the raw apiKey now; it is shown only once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [apiKey, key]
+                properties:
+                  apiKey:
+                    type: string
+                    description: One-time raw key value. Store securely; it cannot be retrieved again.
+                  key: { $ref: "#/components/schemas/ApiKey" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/keys/{id}:
+    delete:
+      tags: [API Keys]
+      operationId: revokeApiKey
+      summary: Revoke an API key owned by the current developer
+      security:
+        - SessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Key revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: API key not found for this developer. }
+  /api/usage:
+    get:
+      tags: [Usage]
+      operationId: getUsageSummary
+      summary: Get usage metrics for the current developer
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Aggregate request and latency metrics.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalRequests: { type: integer }
+                  activeKeys: { type: integer }
+                  last30Days:
+                    type: object
+                    properties:
+                      requests: { type: integer }
+                      successRate: { type: number }
+                      averageLatencyMs: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/ai/gateway:
+    get:
+      tags: [AI Gateway]
+      operationId: getAiGatewayStatus
+      summary: Get remote AI gateway status
+      responses:
+        "200":
+          description: Enabled state and configured provider profiles; no credentials are returned.
+    post:
+      tags: [AI Gateway]
+      operationId: executeAiGateway
+      summary: Execute a remote AI task
+      description: >
+        Requires a signed developer session or an API key with ai:execute scope.
+        Remote execution is disabled unless explicitly enabled by server configuration.
+      security:
+        - SessionCookie: []
+        - BearerApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prompt]
+              properties:
+                provider: { type: string, enum: [auto, fusion, openai, claude, codex], default: auto }
+                task: { type: string, enum: [chat, code, reasoning, writing], default: chat }
+                prompt: { type: string, minLength: 3, maxLength: 6000 }
+                system: { type: string, maxLength: 1200 }
+      responses:
+        "200":
+          description: Provider output and request telemetry status.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { description: AI request rate limit exceeded. }
+        "502": { description: Remote provider request failed. }
+        "503": { description: Gateway disabled, provider unavailable, or rate limiter unavailable. }
+        "504": { description: Remote provider timed out. }
+  /api/docs:
+    get:
+      tags: [Documentation]
+      operationId: listPublishedDocs
+      summary: List published documentation pages
+      responses:
+        "200":
+          description: Published documentation catalogue.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  docs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        title: { type: string }
+                        slug: { type: string }
+                        summary: { type: string }
+                        version: { type: string }
+                        publishedAt: { type: [string, "null"], format: date-time }
+                        category:
+                          type: object
+                          properties:
+                            name: { type: string }
+                            slug: { type: string }
+    post:
+      tags: [Documentation]
+      operationId: createDocumentationPage
+      summary: Create a documentation page
+      description: Requires a same-origin administrator session.
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, slug, content, categorySlug]
+              properties:
+                title: { type: string, minLength: 3, maxLength: 140 }
+                slug: { type: string, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength: 120 }
+                summary: { type: string, maxLength: 300, default: "" }
+                content: { type: string, minLength: 1, maxLength: 100000 }
+                version: { type: string, minLength: 1, maxLength: 30, default: v1 }
+                categorySlug: { type: string, minLength: 1 }
+                status: { type: string, enum: [DRAFT, PUBLISHED], default: DRAFT }
+      responses:
+        "201": { description: Documentation page created. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { description: Administrator access required or same-origin check failed. }
+        "404": { description: Documentation category not found. }
   /api/v1/echo:
     post:
-      summary: Authenticated sandbox echo
+      tags: [Platform]
       operationId: createEcho
+      summary: Authenticated sandbox echo
+      description: Requires a bearer API key with echo:write scope.
+      security:
+        - BearerApiKey: []
       requestBody:
         required: true
         content:
@@ -30,25 +359,77 @@ paths:
               type: object
               required: [message]
               properties:
-                message:
-                  type: string
-                  minLength: 1
-                  maxLength: 2000
-                sentAt:
-                  type: string
-                  format: date-time
+                message: { type: string, minLength: 1, maxLength: 2000 }
+                sentAt: { type: string, format: date-time }
       responses:
         "200":
           description: Echo response and rate-limit metadata.
-        "400":
-          description: Invalid request body.
-        "401":
-          description: Missing or invalid API key.
+          headers:
+            X-Request-Id: { schema: { type: string } }
+            X-RateLimit-Limit: { schema: { type: integer } }
+            X-RateLimit-Remaining: { schema: { type: integer } }
+        "400": { description: Invalid request body. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: API key lacks echo:write scope. }
         "429":
           description: Per-minute API limit exceeded.
+          headers:
+            Retry-After: { schema: { type: integer } }
+            X-RateLimit-Remaining: { schema: { type: integer } }
 components:
   securitySchemes:
     BearerApiKey:
       type: http
       scheme: bearer
+      bearerFormat: OPECLAX API key
       description: Create a key in the developer dashboard. The raw key is shown only once.
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: okk_session
+      description: Signed HTTP-only developer session cookie issued by registration or login.
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        name: { type: [string, "null"] }
+        role: { type: string }
+    ApiKey:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        prefix: { type: string }
+        scopes:
+          type: array
+          items: { type: string, enum: [echo:write, ai:execute] }
+        rateLimitPerMinute: { type: integer }
+        expiresAt: { type: [string, "null"], format: date-time }
+        revokedAt: { type: [string, "null"], format: date-time }
+        lastUsedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+  responses:
+    BadRequest:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Authentication required or credentials invalid.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Request origin or authorization is not permitted.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            message: { type: string }
