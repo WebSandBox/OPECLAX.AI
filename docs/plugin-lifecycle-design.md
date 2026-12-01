@@ -87,10 +87,12 @@ A future reviewed migration may introduce:
 
 Use foreign keys with owner isolation, unique constraints for one active installation per owner/plugin, indexes for owner/state and installation/capability, and explicit retention rules. Audit metadata must exclude credentials, raw tokens and request payloads. Exact DDL and D1 compatibility require a separate migration review.
 
-## 9. API contract proposal (not implemented)
+## 9. API contract and implementation status
 
+**Implemented read-only:** `GET /api/plugins/{id}/versions/{version}` resolves only verified immutable release records. The release catalogue intentionally remains empty until a source commit and SHA-256 digest for the exact distributable artifact are independently verified; an unverified version returns `404` rather than fabricated provenance. Contract tests cover the empty-catalogue and invalid-provenance cases.
+
+**Still proposed (not implemented):**
 - `GET /api/plugins`: list available, validated manifests.
-- `GET /api/plugins/{id}/versions/{version}`: immutable version and provenance.
 - `POST /api/plugin-installations/reviews`: create a short-lived review/consent challenge.
 - `POST /api/plugin-installations`: confirm installation against the challenge and exact version/digest/capability set.
 - `GET /api/plugin-installations`: list the current developer's installations.
