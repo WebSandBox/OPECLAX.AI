@@ -15,7 +15,7 @@ export async function GET() {
     getDb().apiUsage.aggregate({ where, _avg: { latencyMs: true } }),
     getDb().apiKey.count({ where: { userId: session.id, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } }),
     getDb().apiUsage.count({ where: { ...where, statusCode: { gte: 200, lt: 300 } } }),
-    getDb().apiUsage.count({ where: { ...where, statusCode: { gte: 400, lt: 500 } } }),
+    getDb().apiUsage.count({ where: { ...where, statusCode: { gte: 400, lt: 500, not: 429 } } }),
     getDb().apiUsage.count({ where: { ...where, statusCode: 429 } }),
     getDb().apiUsage.count({ where: { ...where, statusCode: { gte: 500, lt: 600 } } })
   ]);
