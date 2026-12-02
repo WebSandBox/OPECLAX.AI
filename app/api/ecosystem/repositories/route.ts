@@ -34,7 +34,7 @@ type GithubResult<T> = {
   rateLimitReset: string | null;
 };
 
-async function githubJson<T>(url: string): Promise<GithubResult<T>> {
+async function githubJson<T>(url: string, useReadToken = false): Promise<GithubResult<T>> {
   try {
     const token = process.env.GITHUB_READ_TOKEN;
     const response = await fetch(url, {
@@ -42,7 +42,7 @@ async function githubJson<T>(url: string): Promise<GithubResult<T>> {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "OPECLAX-AI-Ecosystem-Registry",
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
+        ...(useReadToken && token ? { Authorization: `Bearer ${token}` } : {})
       },
       next: { revalidate: 900 }
     });
@@ -58,8 +58,10 @@ async function githubJson<T>(url: string): Promise<GithubResult<T>> {
       }
       const error = response.status === 403 && rateLimitRemaining === "0"
         ? "rate_limited"
-        : response.status === 403
-          ? "forbidden"
+        : response.status === 403 && /forbids access via a personal access tokens? \(classic\)/i.test(message)
+          ? "organization_policy_denied"
+          : response.status === 403
+            ? "forbidden"
           : response.status === 404
             ? "not_found"
             : `http_${response.status}`;
@@ -92,7 +94,8 @@ async function githubJson<T>(url: string): Promise<GithubResult<T>> {
 export async function GET() {
   const repositories = await Promise.all(ecosystemRepositories.map(async (item) => {
     const base = `https://api.github.com/repos/${item.owner}/${item.name}`;
-    const repositoryResult = await githubJson<GithubRepo>(base);
+    const useReadToken = "access" in item && item.access === "private";
+    const repositoryResult = await githubJson<GithubRepo>(base, useReadToken);
     if (!repositoryResult.data) {
       return {
         owner: item.owner,
@@ -111,8 +114,8 @@ export async function GET() {
 
     const defaultBranch = repositoryResult.data.default_branch ?? "main";
     const [commitResult, workflowResult] = await Promise.all([
-      githubJson<GithubCommit[]>(`${base}/commits?sha=${encodeURIComponent(defaultBranch)}&per_page=1`),
-      githubJson<{ workflow_runs?: GithubRun[] }>(`${base}/actions/runs?per_page=1`)
+      githubJson<GithubCommit[]>(`${base}/commits?sha=${encodeURIComponent(defaultBranch)}&per_page=1`, useReadToken),
+      githubJson<{ workflow_runs?: GithubRun[] }>(`${base}/actions/runs?per_page=1`, useReadToken)
     ]);
     const latestCommit = commitResult.data?.[0];
     const latestWorkflow = workflowResult.data?.workflow_runs?.[0];
@@ -153,6 +156,7 @@ export async function GET() {
     source: "GitHub REST API",
     access: "read-only",
     authentication: process.env.GITHUB_READ_TOKEN ? "read-only-token" : "unauthenticated",
+    authenticationPolicy: "token-only-for-explicitly-private-repositories; public-repositories-unauthenticated",
     fetchedAt: new Date().toISOString(),
     cacheTtlSeconds: 900,
     summary: {

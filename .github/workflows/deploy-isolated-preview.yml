@@ -1,0 +1,44 @@
+name: Deploy isolated OPECLAX Preview Worker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opeclax-isolated-preview-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    if: github.ref == 'refs/heads/chore/zscaler-nonblocking-release-policy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.OPECLAX_CF_PREVIEW_DEPLOY_TOKEN }}
+    steps:
+      - name: Checkout approved Preview branch
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Require Cloudflare deploy credential
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Missing repository Actions secret OPECLAX_CF_PREVIEW_DEPLOY_TOKEN. Add it through GitHub Settings; never paste it into chat or source."
+            exit 1
+          fi
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify exact isolated Preview Worker and D1 target
+        run: npm run cf:check-preview-d1
+
+      - name: Build and deploy isolated Preview Worker only
+        run: npm run cf:deploy:preview
