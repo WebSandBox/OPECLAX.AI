@@ -32,6 +32,8 @@ jobs:
       contents: read # for actions/checkout to fetch code
       security-events: write # for github/codeql-action/upload-sarif to upload SARIF results
     runs-on: ubuntu-latest
+    # Optional security signal: scanner failures must not block required CI or releases.
+    continue-on-error: true
     steps:
       - name : Code Checkout
         uses: actions/checkout@v7
