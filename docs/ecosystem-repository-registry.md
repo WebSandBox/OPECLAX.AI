@@ -30,6 +30,16 @@ This registry connects the requested repositories to OPECLAX.AI without collapsi
 
 The supplied zskbot/gh-aw URL appeared twice and is listed once.
 
+## Runtime metadata authentication
+
+The live read-only endpoint is `GET /api/ecosystem/repositories`; its implementation reads `GITHUB_READ_TOKEN` from the server-side Worker environment and never needs to expose that value to the browser. Repository, commit and workflow metadata are cached for 900 seconds.
+
+The current registry contains 12 repositories: 11 public and one private, `OCodejs/eve-chat-template`. An authenticated GitHub lookup confirmed that private repository exists. When the Worker has no read token, public API rate limits can leave the registry incomplete and GitHub may return 404 for the private repository. Do not interpret that unauthenticated 404 as deletion.
+
+For complete Preview verification, configure `GITHUB_READ_TOKEN` as an encrypted secret on the isolated Preview Worker only. Use a least-privilege credential that can read the private registry repository and public metadata; grant read-only Metadata and Contents access, and Actions read-only access only if workflow metadata is required. Never place token values in Wrangler configuration, source, static assets, logs, browser responses or chat. Re-run the Preview registry check and require all 12 intended entries to return default branch, update timestamp and latest commit SHA. No Production secret or deployment change is included.
+
+Latest observed Preview snapshot (2026-12-01): 5/12 complete metadata records; six requests were rate-limited and the private repository returned unauthenticated 404. The endpoint reported `authentication: unauthenticated`. This is a known credential/configuration blocker, not evidence that the private repository was removed.
+
 ## Integration phases
 
 1. **Catalogued (this change):** repository ownership, purpose, links, status and guardrails are represented in the portal.
